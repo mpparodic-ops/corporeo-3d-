@@ -1,0 +1,34 @@
+CORPOREO 3D — HOJA DE FABRICACIÓN Y TORNILLERÍA
+================================================
+Pieza: Letra 1 (1 contraforma)
+Dimensiones 2D: 84.00 mm × 100.00 mm
+Profundidad libre interior: 27.40 mm
+
+1. TORNILLERÍA Y FIJACIONES
+---------------------------
+Cantidad de tornillos: 5
+Norma / Diámetro: M3 (Ø3.00 mm)
+Sistema de alojamiento: Inserto térmico Ø4.00 mm × 6.0 mm
+  - screw_1: X=17.36 mm, Y=15.81 mm, Z=5.00 mm
+  - screw_2: X=66.42 mm, Y=16.53 mm, Z=5.00 mm
+  - screw_3: X=52.61 mm, Y=78.24 mm, Z=5.00 mm
+  - screw_4: X=31.62 mm, Y=78.96 mm, Z=5.00 mm
+  - screw_5: X=59.30 mm, Y=39.74 mm, Z=5.00 mm
+
+2. ILUMINACIÓN LED
+------------------
+Cantidad de módulos LED: 2
+Tensión nominal: 12.0 V
+Potencia unitaria: 0.36 W
+Consumo total estimado: 0.72 W (0.06 A)
+Salida de cable: X=70.94 mm, Y=7.95 mm
+
+3. VALIDACIÓN
+-------------
+[GREEN] Contornos cerrados verificados: 1 contorno(s) exterior(es) y 1 contraforma(s) preservada(s).
+[GREEN] Espesor de pared apto para FDM: Pared de 2.00 mm (5 perímetros efectivos).
+[GREEN] Acrílico y escalón de apoyo válidos: Área de acrílico: 2842.2 mm², superficie de apoyo frontal: 604.1 mm².
+[GREEN] 5 punto(s) de fijación válidos: Fijación radial perimetral M3 sin obstruir el ingreso del acrílico.
+[GREEN] 2 módulo(s) LED distribuidos: Consumo estimado: 0.72 W a 12 V.
+[GREEN] Cuerpo perimetral manifold válido: 1,190 triángulos · Volumen 31.48 cm³.
+[GREEN] Base posterior manifold válido: 1,518 triángulos · Volumen 12.23 cm³.

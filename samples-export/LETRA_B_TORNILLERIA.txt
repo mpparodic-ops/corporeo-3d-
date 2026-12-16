@@ -1,0 +1,37 @@
+CORPOREO 3D — HOJA DE FABRICACIÓN Y TORNILLERÍA
+================================================
+Pieza: Letra 1 (2 contraformas)
+Dimensiones 2D: 73.64 mm × 100.00 mm
+Profundidad libre interior: 27.40 mm
+
+1. TORNILLERÍA Y FIJACIONES
+---------------------------
+Cantidad de tornillos: 8
+Norma / Diámetro: M3 (Ø3.00 mm)
+Sistema de alojamiento: Inserto térmico Ø4.00 mm × 6.0 mm
+  - screw_1: X=6.05 mm, Y=68.85 mm, Z=5.00 mm
+  - screw_2: X=6.05 mm, Y=14.85 mm, Z=5.00 mm
+  - screw_3: X=45.36 mm, Y=7.77 mm, Z=5.00 mm
+  - screw_4: X=65.52 mm, Y=36.08 mm, Z=5.00 mm
+  - screw_5: X=63.61 mm, Y=77.36 mm, Z=5.00 mm
+  - screw_6: X=29.25 mm, Y=92.04 mm, Z=5.00 mm
+  - screw_7: X=19.07 mm, Y=49.21 mm, Z=5.00 mm
+  - screw_8: X=44.26 mm, Y=53.57 mm, Z=5.00 mm
+
+2. ILUMINACIÓN LED
+------------------
+Cantidad de módulos LED: 5
+Tensión nominal: 12.0 V
+Potencia unitaria: 0.36 W
+Consumo total estimado: 1.80 W (0.15 A)
+Salida de cable: X=13.89 mm, Y=9.67 mm
+
+3. VALIDACIÓN
+-------------
+[GREEN] Contornos cerrados verificados: 1 contorno(s) exterior(es) y 2 contraforma(s) preservada(s).
+[GREEN] Espesor de pared apto para FDM: Pared de 2.00 mm (5 perímetros efectivos).
+[GREEN] Acrílico y escalón de apoyo válidos: Área de acrílico: 3857.3 mm², superficie de apoyo frontal: 768.4 mm².
+[GREEN] 8 punto(s) de fijación válidos: Fijación radial perimetral M3 sin obstruir el ingreso del acrílico.
+[GREEN] 5 módulo(s) LED distribuidos: Consumo estimado: 1.80 W a 12 V.
+[GREEN] Cuerpo perimetral manifold válido: 3,078 triángulos · Volumen 38.90 cm³.
+[GREEN] Base posterior manifold válido: 3,326 triángulos · Volumen 16.34 cm³.

@@ -1,6 +1,6 @@
 import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { CorporeoParams, LedPlacement, Vec2 } from '../types/corporeo';
-import type { FastenerPlan } from './fastenerGenerator';
+import type { JointSystemPlan } from './jointSystem';
 import { createCylinderBetween } from './manifoldInstance';
 import { safeOffset } from './offsetEngine';
 
@@ -43,7 +43,6 @@ export function findCableExitPoint(
   }
 
   const polys = eroded.toPolygons();
-  // Sample points inside eroded polygon by grid + polygon vertices/centroids
   const candidates: Vec2[] = [];
   const stepX = Math.max(2, (maxX - minX) / 14);
   const stepY = Math.max(2, (maxY - minY) / 14);
@@ -102,7 +101,6 @@ export function findCableExitPoint(
     }
   }
 
-  // Verify full circle fits inside safeZoneCS
   const testHole = wasm.CrossSection.circle(params.cableHoleDiameterMm * 0.5 + 0.5, 16).translate(best);
   const diff = testHole.subtract(safeZoneCS);
   const overflow = diff.isEmpty() ? 0 : diff.area();
@@ -113,48 +111,50 @@ export function findCableExitPoint(
 }
 
 /**
- * Generates the removable back base with:
+ * Generates the removable back base:
  * - Plate recessed into the body's back reception rim
- * - Complementary perimeter interlock flange (pestaña)
- * - Fastener bosses & insert bores (radial-perimeter) or clearance holes (axial-rear)
- * - Cable exit opening
- * - Optional LED mounting drill holes
+ * - OPCIÓN A (mixed-screws): continuous perimeter flange + screw bosses/bores
+ * - OPCIÓN B (snap-fit): segmented alignment flange (relieved around tabs) + distributed elastic cantilever snap-fit tabs
+ * - Cable exit opening & optional LED mounting holes
  */
 export function generateBase(
   wasm: ManifoldToplevel,
   letterCS: CrossSection,
   outerRimThicknessMm: number,
-  fasteners: FastenerPlan,
+  jointPlan: JointSystemPlan,
   leds: LedPlacement[],
   cableExit: { point: Vec2 | null; valid: boolean },
   params: CorporeoParams
 ): BaseGenerationResult {
+  const isSnapFit = jointPlan.mode === 'snap-fit';
+  const activeClearance = isSnapFit ? params.snapClearanceMm : params.interlockClearanceMm;
+  const activeFlangeWidth = isSnapFit ? params.snapTabThicknessMm : params.interlockWidthMm;
+
   const flangeStartZ = params.baseThicknessMm;
   const maxFlangeTopZ = Math.max(
     flangeStartZ + 0.5,
     params.totalDepthMm - params.acrylicLipHeightMm - params.acrylicRebateDepthMm - 0.5
   );
-  const actualInterlockHeight = Math.max(
-    0.5,
-    Math.min(params.interlockHeightMm, maxFlangeTopZ - flangeStartZ)
-  );
+  const actualInterlockHeight = isSnapFit
+    ? Math.max(0.8, Math.min(2.2, params.snapTabLengthMm * 0.35, maxFlangeTopZ - flangeStartZ))
+    : Math.max(0.5, Math.min(params.interlockHeightMm, maxFlangeTopZ - flangeStartZ));
 
   const plateCS = safeOffset(
     letterCS,
-    -(outerRimThicknessMm + params.interlockClearanceMm),
+    -(outerRimThicknessMm + activeClearance),
     params.curveResolution,
     0.015
   );
 
   const flangeOuterCS = safeOffset(
     letterCS,
-    -(params.wallThicknessMm + params.interlockClearanceMm),
+    -(params.wallThicknessMm + activeClearance),
     params.curveResolution,
     0.015
   );
   const flangeInnerCS = safeOffset(
     letterCS,
-    -(params.wallThicknessMm + params.interlockClearanceMm + params.interlockWidthMm),
+    -(params.wallThicknessMm + activeClearance + activeFlangeWidth),
     params.curveResolution,
     0.015
   );
@@ -176,13 +176,22 @@ export function generateBase(
   // 1. Base plate: z in [0, baseThickness]
   let baseSolid = plateCS.extrude(params.baseThicknessMm);
 
-  // 2. Perimeter interlock flange: z in [baseThickness, baseThickness + actualInterlockHeight]
+  // 2. Perimeter alignment flange
   if (!flangeOuterCS.isEmpty() && actualInterlockHeight > 0.4) {
     const flangeCross = flangeInnerCS.isEmpty() ? flangeOuterCS : flangeOuterCS.subtract(flangeInnerCS);
     if (!flangeCross.isEmpty()) {
       const flangeExtruded = flangeCross.extrude(actualInterlockHeight + 0.05);
-      const flangeSolid = flangeExtruded.translate([0, 0, flangeStartZ - 0.05]);
+      let flangeSolid = flangeExtruded.translate([0, 0, flangeStartZ - 0.05]);
       flangeExtruded.delete();
+
+      // In Snap-Fit mode, relieve the alignment flange around each cantilever tab so tabs flex freely
+      if (isSnapFit && jointPlan.baseFlangeReliefSolids.length > 0) {
+        const unionRelief = wasm.Manifold.union(jointPlan.baseFlangeReliefSolids);
+        const notched = flangeSolid.subtract(unionRelief);
+        unionRelief.delete();
+        flangeSolid.delete();
+        flangeSolid = notched;
+      }
 
       const combined = baseSolid.add(flangeSolid);
       flangeSolid.delete();
@@ -192,66 +201,82 @@ export function generateBase(
     if (flangeCross !== flangeOuterCS) flangeCross.delete();
   }
 
-  // 3. Fasteners on Base
-  if (fasteners.placements.length > 0) {
-    if (params.fasteningMode === 'radial-perimeter') {
-      const bossHeight = actualInterlockHeight + 0.05;
-      const bosses: Manifold[] = [];
-      const bores: Manifold[] = [];
-      const boreRadius =
-        (params.useHeatSetInserts ? params.insertDiameterMm : params.screwDiameterMm * 0.85) * 0.5;
+  // 3. Joint system features on Base
+  if (jointPlan.mode === 'mixed-screws') {
+    const fasteners = jointPlan.fasteners;
+    if (fasteners.placements.length > 0) {
+      if (params.fasteningMode === 'radial-perimeter') {
+        const bossHeight = actualInterlockHeight + 0.05;
+        const bosses: Manifold[] = [];
+        const bores: Manifold[] = [];
+        const boreRadius =
+          (params.useHeatSetInserts ? params.insertDiameterMm : params.screwDiameterMm * 0.85) * 0.5;
 
-      for (const sc of fasteners.placements) {
-        const boss = wasm.Manifold.cylinder(bossHeight, sc.bossRadiusMm, sc.bossRadiusMm, 20, false).translate([
-          sc.position[0],
-          sc.position[1],
-          flangeStartZ - 0.05,
-        ]);
-        bosses.push(boss);
+        for (const sc of fasteners.placements) {
+          const boss = wasm.Manifold.cylinder(
+            bossHeight,
+            sc.bossRadiusMm,
+            sc.bossRadiusMm,
+            20,
+            false
+          ).translate([sc.position[0], sc.position[1], flangeStartZ - 0.05]);
+          bosses.push(boss);
 
-        const pStart: [number, number, number] = [
-          sc.position[0] + sc.normal[0] * (sc.bossRadiusMm + 0.5),
-          sc.position[1] + sc.normal[1] * (sc.bossRadiusMm + 0.5),
-          sc.position[2],
-        ];
-        const pEnd: [number, number, number] = [
-          sc.position[0] + sc.normal[0] * (sc.bossRadiusMm - params.insertDepthMm),
-          sc.position[1] + sc.normal[1] * (sc.bossRadiusMm - params.insertDepthMm),
-          sc.position[2],
-        ];
-        bores.push(createCylinderBetween(wasm, pStart, pEnd, boreRadius, 18));
+          const pStart: [number, number, number] = [
+            sc.position[0] + sc.normal[0] * (sc.bossRadiusMm + 0.5),
+            sc.position[1] + sc.normal[1] * (sc.bossRadiusMm + 0.5),
+            sc.position[2],
+          ];
+          const pEnd: [number, number, number] = [
+            sc.position[0] + sc.normal[0] * (sc.bossRadiusMm - params.insertDepthMm),
+            sc.position[1] + sc.normal[1] * (sc.bossRadiusMm - params.insertDepthMm),
+            sc.position[2],
+          ];
+          bores.push(createCylinderBetween(wasm, pStart, pEnd, boreRadius, 18));
+        }
+
+        const unionBosses = wasm.Manifold.union(bosses);
+        const unionBores = wasm.Manifold.union(bores);
+        for (const b of bosses) b.delete();
+        for (const b of bores) b.delete();
+
+        const withBosses = baseSolid.add(unionBosses);
+        const withBores = withBosses.subtract(unionBores);
+        unionBosses.delete();
+        unionBores.delete();
+        withBosses.delete();
+        baseSolid.delete();
+        baseSolid = withBores;
+      } else {
+        const holes: Manifold[] = [];
+        const clearRadius = (params.screwDiameterMm + 0.35) * 0.5;
+        for (const sc of fasteners.placements) {
+          holes.push(
+            wasm.Manifold.cylinder(
+              params.baseThicknessMm + 2,
+              clearRadius,
+              clearRadius,
+              18,
+              false
+            ).translate([sc.position[0], sc.position[1], -1])
+          );
+        }
+        const unionHoles = wasm.Manifold.union(holes);
+        for (const h of holes) h.delete();
+        const drilled = baseSolid.subtract(unionHoles);
+        unionHoles.delete();
+        baseSolid.delete();
+        baseSolid = drilled;
       }
-
-      const unionBosses = wasm.Manifold.union(bosses);
-      const unionBores = wasm.Manifold.union(bores);
-      for (const b of bosses) b.delete();
-      for (const b of bores) b.delete();
-
-      const withBosses = baseSolid.add(unionBosses);
-      const withBores = withBosses.subtract(unionBores);
-      unionBosses.delete();
-      unionBores.delete();
-      withBosses.delete();
+    }
+  } else {
+    // OPCIÓN B — 100% Snap-Fit: fuse curved cantilever snap-fit tabs onto the base plate
+    if (jointPlan.baseTabAddSolids.length > 0) {
+      const unionTabs = wasm.Manifold.union(jointPlan.baseTabAddSolids);
+      const withTabs = baseSolid.add(unionTabs);
+      unionTabs.delete();
       baseSolid.delete();
-      baseSolid = withBores;
-    } else {
-      const holes: Manifold[] = [];
-      const clearRadius = (params.screwDiameterMm + 0.35) * 0.5;
-      for (const sc of fasteners.placements) {
-        holes.push(
-          wasm.Manifold.cylinder(params.baseThicknessMm + 2, clearRadius, clearRadius, 18, false).translate([
-            sc.position[0],
-            sc.position[1],
-            -1,
-          ])
-        );
-      }
-      const unionHoles = wasm.Manifold.union(holes);
-      for (const h of holes) h.delete();
-      const drilled = baseSolid.subtract(unionHoles);
-      unionHoles.delete();
-      baseSolid.delete();
-      baseSolid = drilled;
+      baseSolid = withTabs;
     }
   }
 
@@ -293,7 +318,7 @@ export function generateBase(
     baseSolid = drilled;
   }
 
-  // 6. Export orientation: base already sits flat at Z=0 with flanges pointing +Z up!
+  // 6. Export orientation: base sits flat at Z=0 with tabs/flanges pointing +Z up
   let baseExportSolid: Manifold | null = null;
   if (!baseSolid.isEmpty()) {
     const box = baseSolid.boundingBox();

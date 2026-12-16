@@ -1,4 +1,10 @@
-import { ComponentVisibility, CorporeoParams, DxfUnitCode, ScrewStandard } from './corporeo';
+import type {
+  ComponentVisibility,
+  CorporeoParams,
+  DxfUnitCode,
+  PrintMaterial,
+  ScrewStandard,
+} from './corporeo';
 
 export const UNIT_TO_MM: Record<DxfUnitCode, number> = {
   unknown: 1,
@@ -25,6 +31,49 @@ export const SCREW_PRESETS: Record<
   'M2.5': { screwDiameterMm: 2.5, insertDiameterMm: 3.5, insertDepthMm: 5.0, selfTapDiameterMm: 2.1 },
   M3: { screwDiameterMm: 3.0, insertDiameterMm: 4.0, insertDepthMm: 6.0, selfTapDiameterMm: 2.6 },
   M4: { screwDiameterMm: 4.0, insertDiameterMm: 5.6, insertDepthMm: 8.0, selfTapDiameterMm: 3.4 },
+};
+
+export interface MaterialSnapProfile {
+  label: string;
+  allowableStrainPercent: number; // safe working strain for FDM Z-printed cantilevers
+  fractureStrainPercent: number; // critical failure strain
+  fatigueRisk: 'alto' | 'bajo' | 'medio';
+  summary: string;
+}
+
+export const MATERIAL_SNAP_PROFILES: Record<PrintMaterial, MaterialSnapProfile> = {
+  PLA: {
+    label: 'PLA (Interior — rígido / frágil)',
+    allowableStrainPercent: 1.35,
+    fractureStrainPercent: 2.4,
+    fatigueRisk: 'alto',
+    summary:
+      'Alta rigidez y fluencia lenta (creep). Riesgo de fractura o pérdida de retención tras pocos ciclos de montaje.',
+  },
+  PETG: {
+    label: 'PETG (Recomendado p/ Snap-Fit)',
+    allowableStrainPercent: 3.0,
+    fractureStrainPercent: 5.5,
+    fatigueRisk: 'bajo',
+    summary:
+      'Excelente ductilidad y resistencia térmica para LEDs; soporta múltiples ciclos de montaje/desmontaje.',
+  },
+  ABS: {
+    label: 'ABS (Buena tenacidad)',
+    allowableStrainPercent: 2.5,
+    fractureStrainPercent: 4.5,
+    fatigueRisk: 'bajo',
+    summary:
+      'Buena elasticidad y resistencia al calor; requiere cama caliente cerrada para evitar warping.',
+  },
+  ASA: {
+    label: 'ASA (Exterior UV — Recomendado)',
+    allowableStrainPercent: 2.4,
+    fractureStrainPercent: 4.3,
+    fatigueRisk: 'bajo',
+    summary:
+      'Resistencia mecánica similar al ABS con estabilidad frente a radiación UV para rotulación exterior.',
+  },
 };
 
 export const LED_MODULE_PRESETS = [
@@ -61,6 +110,8 @@ export const LED_MODULE_PRESETS = [
 ] as const;
 
 export const DEFAULT_PARAMS: CorporeoParams = {
+  assemblySystem: 'mixed-screws',
+
   unitOverride: 'mm',
   unitScaleToMm: 1,
   scaleMode: 'targetHeight',
@@ -81,6 +132,14 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   acrylicLateralClearanceMm: 0.25,
   acrylicDimensionalCompMm: 0.0,
 
+  acrylicRetainerCount: 6,
+  acrylicRetainerWidthMm: 7.0,
+  acrylicRetainerLengthMm: 7.5,
+  acrylicRetainerHeightMm: 0.65,
+  acrylicRetainerThicknessMm: 0.75,
+  acrylicReleaseDepthMm: 0.8,
+  acrylicRetainerSpacingMm: 34,
+
   baseThicknessMm: 2.5,
   interlockWidthMm: 1.5,
   interlockHeightMm: 5.0,
@@ -94,6 +153,18 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   screwSpacingMm: 50,
   wallSafetyMarginMm: 1.8,
   orientBaseFlatForExport: true,
+
+  snapTabCount: 6,
+  snapTabLengthMm: 10.5,
+  snapTabWidthMm: 8.0,
+  snapTabThicknessMm: 1.2,
+  snapRetentionHeightMm: 0.85,
+  snapPocketDepthMm: 1.0,
+  snapEntryAngleDeg: 30,
+  snapReleaseAngleDeg: 65,
+  snapClearanceMm: 0.25,
+  snapTabSpacingMm: 35,
+  snapCornerDistanceMm: 5.0,
 
   ledLengthMm: 14,
   ledWidthMm: 7,
@@ -123,4 +194,7 @@ export const DEFAULT_VISIBILITY: ComponentVisibility = {
   acrilico: true,
   tornillos: true,
   leds: true,
+  pestanas: true,
+  alojamientos: true,
+  retenedores: true,
 };

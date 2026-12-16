@@ -1,0 +1,73 @@
+CORPOREO 3D — DOCUMENTACIÓN TÉCNICA SISTEMA 100% ENCASTRABLE (SNAP-FIT)
+========================================================================
+Pieza: Letra 1 (1 contraforma)
+Sistema seleccionado: OPCIÓN B — SISTEMA 100% ENCASTRABLE SIN TORNILLERÍA
+Dimensiones 2D: 84.00 mm × 100.00 mm
+Profundidad libre interior: 27.90 mm
+
+1. MATERIAL RECOMENDADO Y PARÁMETROS DE IMPRESIÓN FDM
+-----------------------------------------------------
+Material configurado: PETG — PETG (Recomendado p/ Snap-Fit)
+Material recomendado para Snap-Fit: PETG (interior/exterior) o ASA (exterior UV). Evitar PLA por fluencia/fatiga.
+Boquilla: Ø0.40 mm · Altura de capa: 0.20 mm · Perímetros: 3
+Espesor de pared: 2.40 mm · Espesor base: 2.50 mm
+
+2. ENCASTRE PERIMETRAL BASE ↔ CUERPO (SNAP-FIT, 0 TORNILLOS)
+------------------------------------------------------------
+Tornillos / tuercas / insertos: NINGUNO (0 unidades)
+Pestañas generadas: 4
+Dimensiones de pestaña: Largo 10.50 mm × Ancho 8.00 mm × Espesor 1.20 mm
+Altura de retención: 0.85 mm · Profundidad de alojamiento: 1.00 mm
+Ángulos: Entrada 30° / Liberación 65°
+Holgura de encastre configurada: 0.25 mm · Dist. mín. a esquinas: 5.0 mm
+  - tab_1: X=19.98 mm, Y=12.66 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
+  - tab_2: X=62.42 mm, Y=18.10 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
+  - tab_3: X=62.61 mm, Y=58.14 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
+  - tab_4: X=23.88 mm, Y=65.94 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
+
+3. RETENCIÓN MECÁNICA DE ACRÍLICO FRONTAL (SIN TORNILLOS NI ADHESIVOS)
+----------------------------------------------------------------------
+Retenedores elásticos integrados en el cuerpo: 6
+Acrílico: Espesor 3.00 mm · Apoyo frontal 1.60 mm · Holgura lateral 0.25 mm
+Retenedor: Ancho 7.00 mm × Largo 7.50 mm × Espesor 0.75 mm
+Retención: 0.65 mm · Ranura de liberación trasera: 0.80 mm
+  - retainer_1: X=9.55 mm, Y=2.40 mm, Z_gancho=29.35 mm | ε=4.99%
+  - retainer_2: X=36.21 mm, Y=24.40 mm, Z_gancho=29.35 mm | ε=4.99%
+  - retainer_3: X=72.89 mm, Y=2.40 mm, Z_gancho=29.35 mm | ε=4.99%
+  - retainer_4: X=69.35 mm, Y=37.90 mm, Z_gancho=29.35 mm | ε=4.99%
+  - retainer_5: X=58.66 mm, Y=71.31 mm, Z_gancho=29.35 mm | ε=4.99%
+  - retainer_6: X=24.29 mm, Y=68.02 mm, Z_gancho=29.35 mm | ε=4.99%
+
+4. ORDEN DE MONTAJE
+-------------------
+  1. Introducir el acrílico frontal desde la parte posterior del cuerpo (el acrílico NO se flexiona).
+  2. Presionarlo suavemente hacia adelante hasta que apoye contra el labio frontal.
+  3. Comprobar visualmente que los 6 retenedores elásticos del cuerpo hayan encastrado detrás del acrílico.
+  4. Instalar los 3 módulos LED en la base posterior y pasar el cable por la salida trasera.
+  5. Alinear la base posterior e insertarla hasta que las 4 pestañas perimetrales encastren en sus alojamientos.
+
+5. ORDEN DE DESMONTAJE (MANTENIMIENTO)
+--------------------------------------
+  1. Liberar gradualmente las pestañas perimetrales de la base presionando/palanqueando suavemente desde el borde trasero.
+  2. Retirar la base posterior y acceder a los módulos LED para su revisión o reemplazo.
+  3. Si se requiere extraer el acrílico: presionar hacia afuera los retenedores elásticos desde las ranuras de liberación traseras.
+  4. Deslizar el acrílico hacia atrás sin flexionarlo.
+
+6. ILUMINACIÓN LED
+------------------
+Cantidad de módulos LED: 3
+Tensión nominal: 12.0 V · Potencia unitaria: 0.36 W
+Consumo total estimado: 1.08 W (0.09 A)
+Salida de cable: X=71.02 mm, Y=8.05 mm
+
+7. VALIDACIÓN Y ADVERTENCIAS DE FABRICACIÓN
+-------------------------------------------
+[GREEN] Contornos cerrados verificados: 1 contorno(s) exterior(es) y 1 contraforma(s) preservada(s).
+[GREEN] Espesor de pared apto para FDM: Pared de 2.40 mm (5 perímetros efectivos).
+[GREEN] Acrílico y escalón de apoyo válidos: Área de acrílico: 2662.7 mm², superficie de apoyo frontal: 602.7 mm².
+[YELLOW] 4 de 6 pestañas Snap-Fit ubicadas: Se omitieron ubicaciones en zonas estrechas, esquinas o radios cerrados para evitar rigidez excesiva o interferencia entre paredes.
+[GREEN] Flexión elástica de pestañas dentro del rango seguro: Deformación máx. 2.13% ≤ límite elástico PETG (3%).
+[GREEN] 6 retenedores elásticos de acrílico: Acrílico entra rígido desde atrás; las pestañas del cuerpo flexionan hacia las ranuras de liberación (0.80 mm).
+[GREEN] 3 módulo(s) LED distribuidos: Consumo estimado: 1.08 W a 12 V.
+[GREEN] Cuerpo perimetral manifold válido: 1,164 triángulos · Volumen 37.06 cm³.
+[GREEN] Base posterior manifold válido: 968 triángulos · Volumen 9.58 cm³.

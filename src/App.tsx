@@ -8,6 +8,7 @@ import {
   buildHardwareReportText,
   exportLetterPackageZip,
   exportTo3mf,
+  getExportFileNames,
   sanitizeFilePrefix,
 } from './cad/threeMfExporter';
 import { HeaderBar } from './components/HeaderBar';
@@ -85,8 +86,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     const saved = loadProjectFromLocalStorage();
     if (saved) {
-      setParams(saved.params);
-      setVisibility(saved.visibility);
+      setParams({ ...DEFAULT_PARAMS, ...saved.params });
+      setVisibility({ ...DEFAULT_VISIBILITY, ...saved.visibility });
       setSourceFileName(saved.fileName);
       setSourceDxfText(saved.dxfText);
       setSelectedLetterId(saved.selectedLetterId);
@@ -286,8 +287,8 @@ export const App: React.FC = () => {
       if (parsed.version !== 1 || typeof parsed.dxfText !== 'string' || !parsed.params) {
         throw new Error('Formato de proyecto .corporeo.json inválido.');
       }
-      setParams(parsed.params);
-      setVisibility(parsed.visibility ?? DEFAULT_VISIBILITY);
+      setParams({ ...DEFAULT_PARAMS, ...parsed.params });
+      setVisibility({ ...DEFAULT_VISIBILITY, ...(parsed.visibility ?? {}) });
       setSourceFileName(parsed.fileName);
       setSourceDxfText(parsed.dxfText);
       setSelectedLetterId(parsed.selectedLetterId);
@@ -302,6 +303,7 @@ export const App: React.FC = () => {
   const activePrefix = generated
     ? sanitizeFilePrefix(generated.letterName || generated.letterId)
     : 'PIEZA';
+  const activeExportNames = getExportFileNames(activePrefix, params.assemblySystem);
 
   const handleExportBodyStl = () => {
     if (!generated?.canExportStl) return;
@@ -309,22 +311,22 @@ export const App: React.FC = () => {
       ? (generated.bodyExportMesh ?? generated.bodyMesh)
       : generated.bodyMesh;
     if (!mesh) return;
-    const stl = exportBinaryStl(mesh, `${activePrefix} CUERPO`);
-    downloadBlob(stl, `${activePrefix}_CUERPO.stl`);
+    const stl = exportBinaryStl(mesh, activeExportNames.bodyObjName);
+    downloadBlob(stl, activeExportNames.bodyStl);
   };
 
   const handleExportBaseStl = () => {
     if (!generated?.canExportStl) return;
     const mesh = generated.baseExportMesh ?? generated.baseMesh;
     if (!mesh) return;
-    const stl = exportBinaryStl(mesh, `${activePrefix} BASE`);
-    downloadBlob(stl, `${activePrefix}_BASE.stl`);
+    const stl = exportBinaryStl(mesh, activeExportNames.baseObjName);
+    downloadBlob(stl, activeExportNames.baseStl);
   };
 
   const handleExportAcrylicDxf = () => {
     if (!generated || generated.acrylicPolygons.length === 0) return;
     const dxf = exportPolygonsToDxf(generated.acrylicPolygons);
-    downloadBlob(dxf, `${activePrefix}_ACRILICO.dxf`, 'application/dxf');
+    downloadBlob(dxf, activeExportNames.acrylicDxf, 'application/dxf');
   };
 
   const handleExport3mf = async () => {
@@ -334,10 +336,10 @@ export const App: React.FC = () => {
       : generated.bodyMesh;
     const baseMesh = generated.baseExportMesh ?? generated.baseMesh;
     const bytes = await exportTo3mf([
-      { name: `${activePrefix}_CUERPO`, mesh: bodyMesh },
-      { name: `${activePrefix}_BASE`, mesh: baseMesh },
+      { name: activeExportNames.bodyObjName, mesh: bodyMesh },
+      { name: activeExportNames.baseObjName, mesh: baseMesh },
     ]);
-    downloadBlob(bytes, `${activePrefix}_ENSAMBLAJE.3mf`);
+    downloadBlob(bytes, activeExportNames.threeMf);
   };
 
   const handleExportHardwareTxt = () => {
@@ -350,9 +352,10 @@ export const App: React.FC = () => {
       params.insertDepthMm,
       params.useHeatSetInserts,
       params.ledVoltageV,
-      params.ledPowerW
+      params.ledPowerW,
+      params
     );
-    downloadBlob(txt, `${activePrefix}_TORNILLERIA.txt`, 'text/plain;charset=utf-8');
+    downloadBlob(txt, activeExportNames.docTxt, 'text/plain;charset=utf-8');
   };
 
   const handleExportLetterZip = async () => {
@@ -365,8 +368,9 @@ export const App: React.FC = () => {
       useHeatSetInserts: params.useHeatSetInserts,
       ledVoltageV: params.ledVoltageV,
       ledPowerW: params.ledPowerW,
+      params,
     });
-    downloadBlob(zipBytes, `${activePrefix}_FABRICACION.zip`, 'application/zip');
+    downloadBlob(zipBytes, activeExportNames.zip, 'application/zip');
   };
 
   const handleExportAllLettersZip = async () => {
@@ -379,6 +383,7 @@ export const App: React.FC = () => {
       for (const letter of dxfResult.letters) {
         const res = await generateLetterAssembly(letter, params, dxfResult.openChains.length > 0);
         const prefix = sanitizeFilePrefix(res.letterName || res.letterId);
+        const names = getExportFileNames(prefix, res.assemblySystem);
         if (!res.canExportStl || !res.bodyMesh || !res.baseMesh) {
           failedLetters.push(res.letterName);
           continue;
@@ -389,13 +394,13 @@ export const App: React.FC = () => {
           : res.bodyMesh;
         const baseMesh = res.baseExportMesh ?? res.baseMesh;
 
-        folder.file(`${prefix}_CUERPO.stl`, exportBinaryStl(bodyMesh, `${prefix} CUERPO`));
-        folder.file(`${prefix}_BASE.stl`, exportBinaryStl(baseMesh, `${prefix} BASE`));
+        folder.file(names.bodyStl, exportBinaryStl(bodyMesh, names.bodyObjName));
+        folder.file(names.baseStl, exportBinaryStl(baseMesh, names.baseObjName));
         if (res.acrylicPolygons.length > 0) {
-          folder.file(`${prefix}_ACRILICO.dxf`, exportPolygonsToDxf(res.acrylicPolygons));
+          folder.file(names.acrylicDxf, exportPolygonsToDxf(res.acrylicPolygons));
         }
         folder.file(
-          `${prefix}_TORNILLERIA.txt`,
+          names.docTxt,
           buildHardwareReportText(
             res,
             params.screwStandard,
@@ -404,7 +409,8 @@ export const App: React.FC = () => {
             params.insertDepthMm,
             params.useHeatSetInserts,
             params.ledVoltageV,
-            params.ledPowerW
+            params.ledPowerW,
+            params
           )
         );
       }
@@ -417,7 +423,8 @@ export const App: React.FC = () => {
 
       const zipBytes = await masterZip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
       const baseName = sanitizeFilePrefix(sourceFileName?.replace(/\.dxf$/i, '') ?? 'CORPOREO');
-      downloadBlob(zipBytes, `${baseName}_TODAS_LAS_LETRAS.zip`, 'application/zip');
+      const suffix = params.assemblySystem === 'snap-fit' ? '_SNAPFIT' : '';
+      downloadBlob(zipBytes, `${baseName}_TODAS_LAS_LETRAS${suffix}.zip`, 'application/zip');
     } finally {
       setIsExportingAll(false);
     }

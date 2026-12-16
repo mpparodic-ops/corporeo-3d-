@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Grid, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import {
@@ -8,9 +8,14 @@ import {
   CheckCircle2,
   Expand,
   Eye,
+  Focus,
   Layers,
   Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
   Ruler,
+  ScanSearch,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -20,6 +25,7 @@ import type {
   CorporeoParams,
   DxfParseResult,
   GeneratedLetterResult,
+  SnapTabPlacement,
   TransferableMeshData,
 } from '../types/corporeo';
 
@@ -67,15 +73,23 @@ interface CameraRigProps {
   presetVersion: number;
   center: [number, number, number];
   radius: number;
+  focusTab: SnapTabPlacement | null;
 }
 
-const CameraRig: React.FC<CameraRigProps> = ({ preset, presetVersion, center, radius }) => {
+const CameraRig: React.FC<CameraRigProps> = ({
+  preset,
+  presetVersion,
+  center,
+  radius,
+  focusTab,
+}) => {
   const { camera } = useThree();
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
 
   useEffect(() => {
     const dist = Math.max(120, radius * 2.4);
     const [cx, cy, cz] = center;
+    let target: [number, number, number] = [cx, cy, cz];
     let pos: [number, number, number] = [cx + dist * 0.65, cy - dist * 0.45, cz + dist * 0.75];
 
     switch (preset) {
@@ -91,6 +105,34 @@ const CameraRig: React.FC<CameraRigProps> = ({ preset, presetVersion, center, ra
       case 'side':
         pos = [cx + dist, cy, cz];
         break;
+      case 'tab-detail':
+        if (focusTab) {
+          target = [focusTab.position[0], focusTab.position[1], focusTab.position[2]];
+          pos = [
+            focusTab.position[0] - focusTab.normal[0] * 26 + focusTab.tangent[0] * 18,
+            focusTab.position[1] - focusTab.normal[1] * 26 + focusTab.tangent[1] * 18,
+            focusTab.position[2] - 20,
+          ];
+        } else {
+          pos = [cx + dist * 0.4, cy - dist * 0.4, cz - dist * 0.45];
+        }
+        break;
+      case 'housing-detail':
+        if (focusTab) {
+          target = [
+            focusTab.position[0] + focusTab.normal[0] * 1.2,
+            focusTab.position[1] + focusTab.normal[1] * 1.2,
+            focusTab.position[2],
+          ];
+          pos = [
+            focusTab.position[0] + focusTab.normal[0] * 28 + focusTab.tangent[0] * 18,
+            focusTab.position[1] + focusTab.normal[1] * 28 + focusTab.tangent[1] * 18,
+            focusTab.position[2] - 18,
+          ];
+        } else {
+          pos = [cx + dist * 0.45, cy + dist * 0.35, cz - dist * 0.35];
+        }
+        break;
       case 'isometric':
       default:
         pos = [cx + dist * 0.65, cy - dist * 0.45, cz + dist * 0.75];
@@ -99,12 +141,12 @@ const CameraRig: React.FC<CameraRigProps> = ({ preset, presetVersion, center, ra
 
     camera.position.set(pos[0], pos[1], pos[2]);
     camera.up.set(0, 1, 0);
-    camera.lookAt(cx, cy, cz);
+    camera.lookAt(target[0], target[1], target[2]);
     if (controlsRef.current) {
-      controlsRef.current.target.set(cx, cy, cz);
+      controlsRef.current.target.set(target[0], target[1], target[2]);
       controlsRef.current.update();
     }
-  }, [preset, presetVersion, center[0], center[1], center[2], radius, camera]);
+  }, [preset, presetVersion, center[0], center[1], center[2], radius, focusTab, camera]);
 
   return (
     <OrbitControls
@@ -112,10 +154,24 @@ const CameraRig: React.FC<CameraRigProps> = ({ preset, presetVersion, center, ra
       makeDefault
       enableDamping
       dampingFactor={0.08}
-      minDistance={15}
+      minDistance={8}
       maxDistance={2500}
     />
   );
+};
+
+interface InsertionAnimatorProps {
+  playing: boolean;
+  onTick: (deltaProgress: number) => void;
+}
+
+const InsertionAnimator: React.FC<InsertionAnimatorProps> = ({ playing, onTick }) => {
+  useFrame((_, delta) => {
+    if (playing) {
+      onTick(delta * 0.28);
+    }
+  });
+  return null;
 };
 
 interface SceneContentProps {
@@ -123,13 +179,21 @@ interface SceneContentProps {
   params: CorporeoParams;
   visibility: ComponentVisibility;
   selectedComponent: ComponentId | null;
+  selectedSnapTabId: string | null;
   exploded: boolean;
   explodeDistance: number;
+  transparentBody: boolean;
+  inspectionMode: boolean;
+  animActive: boolean;
+  animProgress: number;
+  animPlaying: boolean;
+  onAnimTick: (dp: number) => void;
   showPrintBed: boolean;
   showDimensions: boolean;
   preset: CameraPreset;
   presetVersion: number;
   onSelectComponent: (comp: ComponentId | null) => void;
+  onSelectSnapTab: (tabId: string | null) => void;
 }
 
 const SceneContent: React.FC<SceneContentProps> = ({
@@ -137,40 +201,86 @@ const SceneContent: React.FC<SceneContentProps> = ({
   params,
   visibility,
   selectedComponent,
+  selectedSnapTabId,
   exploded,
   explodeDistance,
+  transparentBody,
+  inspectionMode,
+  animActive,
+  animProgress,
+  animPlaying,
+  onAnimTick,
   showPrintBed,
   showDimensions,
   preset,
   presetVersion,
   onSelectComponent,
+  onSelectSnapTab,
 }) => {
   const bodyGeo = useManifoldGeometry(generated.bodyMesh);
   const baseGeo = useManifoldGeometry(generated.baseMesh);
   const acrylicGeo = useManifoldGeometry(generated.acrylicMesh);
   const screwGeo = useManifoldGeometry(generated.screwHardwareMesh);
+  const snapTabsGeo = useManifoldGeometry(generated.snapTabsHighlightMesh);
+  const snapHousingsGeo = useManifoldGeometry(generated.snapHousingsHighlightMesh);
+  const retainersGeo = useManifoldGeometry(generated.acrylicRetainersHighlightMesh);
 
   const cx = generated.bbox2D.width * 0.5;
   const cy = generated.bbox2D.height * 0.5;
   const cz = params.totalDepthMm * 0.5;
-  const radius = Math.max(40, Math.hypot(generated.bbox2D.width, generated.bbox2D.height, params.totalDepthMm) * 0.55);
+  const radius = Math.max(
+    40,
+    Math.hypot(generated.bbox2D.width, generated.bbox2D.height, params.totalDepthMm) * 0.55
+  );
 
-  const exp = exploded ? explodeDistance : 0;
+  // Compute component axial offsets (either Exploded or Insertion Animation)
+  let baseZOffset = exploded ? -explodeDistance : 0;
+  let acrylicZOffset = exploded ? explodeDistance * 0.9 : 0;
+  let ledsZOffset = exploded ? -explodeDistance * 0.55 : 0;
+
+  if (animActive) {
+    // Phase 1 (0 -> 0.45): Acrylic travels from rear (-48 mm) into front seat (0 mm)
+    const acrT = Math.min(1, animProgress / 0.45);
+    const acrEased = 1 - Math.pow(1 - acrT, 3);
+    acrylicZOffset = -48 * (1 - acrEased);
+
+    // Phase 2 (0.45 -> 1.0): Base + LEDs travel from rear (-48 mm) to locked Z=0
+    const baseT = Math.max(0, Math.min(1, (animProgress - 0.45) / 0.55));
+    const baseEased = 1 - Math.pow(1 - baseT, 3);
+    baseZOffset = -48 * (1 - baseEased);
+    ledsZOffset = baseZOffset;
+  }
+
+  const focusTab = useMemo(() => {
+    if (generated.snapTabs.length === 0) return null;
+    return (
+      generated.snapTabs.find((t) => t.id === selectedSnapTabId) ?? generated.snapTabs[0]
+    );
+  }, [generated.snapTabs, selectedSnapTabId]);
 
   const bedHalfW = params.bedWidthMm * 0.5;
   const bedHalfD = params.bedDepthMm * 0.5;
+  const isBodyTransparent = transparentBody || inspectionMode;
 
   return (
     <>
       <color attach="background" args={['#101317']} />
-      <ambientLight intensity={0.55} />
+      <ambientLight intensity={0.6} />
       <directionalLight position={[180, 220, 260]} intensity={1.15} />
-      <directionalLight position={[-180, -140, -160]} intensity={0.45} color="#93c5fd" />
+      <directionalLight position={[-180, -140, -160]} intensity={0.48} color="#93c5fd" />
       <hemisphereLight args={['#dce7f7', '#1e2430', 0.35]} />
 
-      <CameraRig preset={preset} presetVersion={presetVersion} center={[cx, cy, cz]} radius={radius} />
+      <InsertionAnimator playing={animPlaying} onTick={onAnimTick} />
 
-      {/* Reference grid in XY plane behind/below assembly */}
+      <CameraRig
+        preset={preset}
+        presetVersion={presetVersion}
+        center={[cx, cy, cz]}
+        radius={radius}
+        focusTab={focusTab}
+      />
+
+      {/* Reference grid in XY plane behind assembly */}
       <Grid
         position={[cx, cy, -2]}
         rotation={[Math.PI / 2, 0, 0]}
@@ -202,7 +312,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
         />
       )}
 
-      {/* Overall dimensions bounding box lines */}
+      {/* Overall dimensions lines */}
       {showDimensions && (
         <group>
           <Line
@@ -236,6 +346,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
       {visibility.cuerpo && bodyGeo && (
         <mesh
           geometry={bodyGeo}
+          renderOrder={isBodyTransparent ? 2 : 0}
           onClick={(e) => {
             e.stopPropagation();
             onSelectComponent(selectedComponent === 'cuerpo' ? null : 'cuerpo');
@@ -245,6 +356,9 @@ const SceneContent: React.FC<SceneContentProps> = ({
             color={selectedComponent === 'cuerpo' ? '#60a5fa' : '#4b5563'}
             roughness={0.42}
             metalness={0.18}
+            transparent={isBodyTransparent}
+            opacity={isBodyTransparent ? 0.34 : 1}
+            depthWrite={!isBodyTransparent}
             emissive={selectedComponent === 'cuerpo' ? '#1d4ed8' : '#000000'}
             emissiveIntensity={selectedComponent === 'cuerpo' ? 0.28 : 0}
           />
@@ -255,7 +369,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
       {visibility.base && baseGeo && (
         <mesh
           geometry={baseGeo}
-          position={[0, 0, -exp]}
+          position={[0, 0, baseZOffset]}
           onClick={(e) => {
             e.stopPropagation();
             onSelectComponent(selectedComponent === 'base' ? null : 'base');
@@ -265,6 +379,8 @@ const SceneContent: React.FC<SceneContentProps> = ({
             color={selectedComponent === 'base' ? '#93c5fd' : '#2563eb'}
             roughness={0.48}
             metalness={0.15}
+            transparent={inspectionMode}
+            opacity={inspectionMode ? 0.72 : 1}
             emissive={selectedComponent === 'base' ? '#1e40af' : '#000000'}
             emissiveIntensity={selectedComponent === 'base' ? 0.25 : 0}
           />
@@ -275,7 +391,8 @@ const SceneContent: React.FC<SceneContentProps> = ({
       {visibility.acrilico && acrylicGeo && (
         <mesh
           geometry={acrylicGeo}
-          position={[0, 0, exp * 0.9]}
+          position={[0, 0, acrylicZOffset]}
+          renderOrder={1}
           onClick={(e) => {
             e.stopPropagation();
             onSelectComponent(selectedComponent === 'acrilico' ? null : 'acrilico');
@@ -284,7 +401,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
           <meshPhysicalMaterial
             color={selectedComponent === 'acrilico' ? '#bae6fd' : '#f1f5f9'}
             transparent
-            opacity={0.72}
+            opacity={inspectionMode ? 0.52 : 0.72}
             roughness={0.22}
             metalness={0.0}
             emissive="#e2e8f0"
@@ -293,11 +410,11 @@ const SceneContent: React.FC<SceneContentProps> = ({
         </mesh>
       )}
 
-      {/* Tornillería */}
-      {visibility.tornillos && screwGeo && (
+      {/* Tornillería (solo sistema mixto) */}
+      {generated.assemblySystem === 'mixed-screws' && visibility.tornillos && screwGeo && (
         <mesh
           geometry={screwGeo}
-          position={[0, 0, params.fasteningMode === 'axial-rear' ? -exp * 1.35 : -exp * 0.35]}
+          position={[0, 0, params.fasteningMode === 'axial-rear' ? baseZOffset * 1.35 : baseZOffset * 0.35]}
           onClick={(e) => {
             e.stopPropagation();
             onSelectComponent(selectedComponent === 'tornillos' ? null : 'tornillos');
@@ -311,9 +428,105 @@ const SceneContent: React.FC<SceneContentProps> = ({
         </mesh>
       )}
 
+      {/* Snap-Fit Inspection Overlays (pestañas, alojamientos, retenedores, holguras, contacto) */}
+      {generated.assemblySystem === 'snap-fit' && (
+        <>
+          {/* Highlighted Base Snap-Fit Tabs */}
+          {visibility.pestanas &&
+            snapTabsGeo &&
+            (inspectionMode || selectedComponent === 'pestanas') && (
+              <mesh geometry={snapTabsGeo} position={[0, 0, baseZOffset]} renderOrder={3}>
+                <meshStandardMaterial
+                  color="#22d3ee"
+                  emissive="#0891b2"
+                  emissiveIntensity={0.45}
+                  roughness={0.3}
+                />
+              </mesh>
+            )}
+
+          {/* Highlighted Body Housing Pockets */}
+          {visibility.alojamientos &&
+            snapHousingsGeo &&
+            (inspectionMode || selectedComponent === 'alojamientos') && (
+              <mesh geometry={snapHousingsGeo} renderOrder={4}>
+                <meshStandardMaterial
+                  color="#c084fc"
+                  emissive="#9333ea"
+                  emissiveIntensity={0.35}
+                  transparent
+                  opacity={0.48}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
+
+          {/* Highlighted Acrylic Retainer Clips */}
+          {visibility.retenedores &&
+            retainersGeo &&
+            (inspectionMode || selectedComponent === 'retenedores') && (
+              <mesh geometry={retainersGeo} renderOrder={3}>
+                <meshStandardMaterial
+                  color="#f59e0b"
+                  emissive="#d97706"
+                  emissiveIntensity={0.45}
+                  roughness={0.3}
+                />
+              </mesh>
+            )}
+
+          {/* Interactive per-tab selection nodes + clearance & contact zone indicators */}
+          {(inspectionMode || selectedComponent === 'pestanas' || selectedComponent === 'alojamientos') &&
+            generated.snapTabs.map((tab) => {
+              const isTabSelected = selectedSnapTabId === tab.id;
+              const contactX = tab.position[0] + tab.normal[0] * (tab.retentionHeightMm * 0.5);
+              const contactY = tab.position[1] + tab.normal[1] * (tab.retentionHeightMm * 0.5);
+
+              return (
+                <group key={tab.id}>
+                  {/* Clickable tab selector sphere + contact ledge marker */}
+                  <mesh
+                    position={[contactX, contactY, tab.zCatchMm + baseZOffset]}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectSnapTab(isTabSelected ? null : tab.id);
+                      onSelectComponent('pestanas');
+                    }}
+                  >
+                    <sphereGeometry args={[isTabSelected ? 2.2 : 1.4, 14, 14]} />
+                    <meshStandardMaterial
+                      color={isTabSelected ? '#f43f5e' : tab.valid ? '#34d399' : '#f43f5e'}
+                      emissive={isTabSelected ? '#e11d48' : tab.valid ? '#059669' : '#dc2626'}
+                      emissiveIntensity={0.7}
+                    />
+                  </mesh>
+
+                  {/* Clearance envelope outline showing radial flexion/clearance */}
+                  <Line
+                    points={[
+                      [
+                        tab.position[0] - tab.tangent[0] * (tab.widthMm * 0.5 + tab.clearanceMm),
+                        tab.position[1] - tab.tangent[1] * (tab.widthMm * 0.5 + tab.clearanceMm),
+                        tab.position[2],
+                      ],
+                      [
+                        tab.position[0] + tab.tangent[0] * (tab.widthMm * 0.5 + tab.clearanceMm),
+                        tab.position[1] + tab.tangent[1] * (tab.widthMm * 0.5 + tab.clearanceMm),
+                        tab.position[2],
+                      ],
+                    ]}
+                    color={isTabSelected ? '#fbbf24' : '#38bdf8'}
+                    lineWidth={isTabSelected ? 2.5 : 1.4}
+                  />
+                </group>
+              );
+            })}
+        </>
+      )}
+
       {/* Módulos LED */}
       {visibility.leds && generated.leds.length > 0 && (
-        <group position={[0, 0, -exp * 0.55]}>
+        <group position={[0, 0, ledsZOffset]}>
           {generated.leds.map((led) => {
             const pcbH = Math.max(1.2, led.heightMm * 0.45);
             const lensH = Math.max(0.8, led.heightMm - pcbH);
@@ -405,18 +618,57 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
             />
           ))}
 
-          {/* Screw bosses */}
-          {generated?.screws.map((sc) => (
-            <circle
-              key={sc.id}
-              cx={sc.position[0]}
-              cy={-sc.position[1]}
-              r={sc.bossRadiusMm}
-              fill="rgba(251, 191, 36, 0.18)"
-              stroke="#f59e0b"
-              strokeWidth={0.4}
-            />
-          ))}
+          {/* Screw bosses (mixed-screws) */}
+          {generated?.assemblySystem === 'mixed-screws' &&
+            generated.screws.map((sc) => (
+              <circle
+                key={sc.id}
+                cx={sc.position[0]}
+                cy={-sc.position[1]}
+                r={sc.bossRadiusMm}
+                fill="rgba(251, 191, 36, 0.18)"
+                stroke="#f59e0b"
+                strokeWidth={0.4}
+              />
+            ))}
+
+          {/* Snap-Fit tabs (snap-fit) */}
+          {generated?.assemblySystem === 'snap-fit' &&
+            generated.snapTabs.map((tab) => (
+              <g
+                key={tab.id}
+                transform={`translate(${tab.position[0]}, ${-tab.position[1]}) rotate(${-tab.angleDeg})`}
+              >
+                <rect
+                  x={-tab.thicknessMm}
+                  y={-tab.widthMm / 2}
+                  width={tab.thicknessMm + tab.retentionHeightMm}
+                  height={tab.widthMm}
+                  fill="rgba(34, 211, 238, 0.25)"
+                  stroke="#22d3ee"
+                  strokeWidth={0.4}
+                />
+              </g>
+            ))}
+
+          {/* Acrylic retainers (snap-fit) */}
+          {generated?.assemblySystem === 'snap-fit' &&
+            generated.acrylicRetainers.map((ret) => (
+              <g
+                key={ret.id}
+                transform={`translate(${ret.position[0]}, ${-ret.position[1]}) rotate(${-ret.angleDeg})`}
+              >
+                <rect
+                  x={-ret.retentionHeightMm - 0.5}
+                  y={-ret.widthMm / 2}
+                  width={ret.thicknessMm + ret.retentionHeightMm}
+                  height={ret.widthMm}
+                  fill="rgba(245, 158, 11, 0.28)"
+                  stroke="#f59e0b"
+                  strokeWidth={0.35}
+                />
+              </g>
+            ))}
 
           {/* Placed LED modules */}
           {generated?.leds.map((led) => (
@@ -448,7 +700,7 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
             />
           )}
 
-          {/* Open chains warning visualization (if no letters or raw view) */}
+          {/* Open chains warning */}
           {dxfResult.openChains.map((oc) => (
             <path
               key={oc.id}
@@ -461,7 +713,7 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
         </svg>
 
         {/* Legend */}
-        <div className="absolute bottom-3 right-3 bg-[#16191e]/92 border border-[#282f3b] rounded px-2.5 py-1.5 text-[10px] text-[#b4c0d1] flex flex-wrap gap-2.5 max-w-md justify-end">
+        <div className="absolute bottom-3 right-3 bg-[#16191e]/92 border border-[#282f3b] rounded px-2.5 py-1.5 text-[10px] text-[#b4c0d1] flex flex-wrap gap-2.5 max-w-lg justify-end">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-0.5 bg-[#3b82f6]" /> Contorno DXF
           </span>
@@ -471,9 +723,20 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-[#facc15]/40 border border-[#facc15]" /> Módulos LED
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]/40 border border-[#f59e0b]" /> Tornillos
-          </span>
+          {generated?.assemblySystem === 'snap-fit' ? (
+            <>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#22d3ee]/40 border border-[#22d3ee]" /> Pestañas Snap-Fit
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#f59e0b]/40 border border-[#f59e0b]" /> Retenedores Acrílico
+              </span>
+            </>
+          ) : (
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]/40 border border-[#f59e0b]" /> Tornillos
+            </span>
+          )}
           {dxfResult.openChains.length > 0 && (
             <span className="flex items-center gap-1.5 text-rose-300">
               <span className="w-2.5 h-0.5 bg-rose-500" /> Contorno abierto
@@ -500,6 +763,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const [presetVersion, setPresetVersion] = useState(0);
   const [exploded, setExploded] = useState(false);
   const [explodeDistance, setExplodeDistance] = useState(28);
+  const [transparentBody, setTransparentBody] = useState(false);
+  const [inspectionMode, setInspectionMode] = useState(false);
+  const [selectedSnapTabId, setSelectedSnapTabId] = useState<string | null>(null);
+  const [animActive, setAnimActive] = useState(false);
+  const [animPlaying, setAnimPlaying] = useState(false);
+  const [animProgress, setAnimProgress] = useState(1);
   const [showPrintBed, setShowPrintBed] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
 
@@ -507,6 +776,22 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     setPreset(p);
     setPresetVersion((v) => v + 1);
   };
+
+  const handleAnimTick = (dp: number) => {
+    setAnimProgress((prev) => {
+      const next = prev + dp;
+      if (next >= 1) {
+        setAnimPlaying(false);
+        return 1;
+      }
+      return next;
+    });
+  };
+
+  const selectedTab = useMemo(() => {
+    if (!generated || generated.snapTabs.length === 0) return null;
+    return generated.snapTabs.find((t) => t.id === selectedSnapTabId) ?? null;
+  }, [generated, selectedSnapTabId]);
 
   const statusBadge = generated
     ? {
@@ -528,11 +813,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       }[generated.overallStatus]
     : null;
 
+  const isSnapFit = params.assemblySystem === 'snap-fit';
+
   return (
     <main className="flex-1 flex flex-col min-w-0 bg-[#101317] relative overflow-hidden">
       {/* Viewport toolbar */}
       <div className="min-h-10 py-1 bg-[#16191e]/95 border-b border-[#272c35] px-2.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 select-none">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* 3D / 2D Toggle */}
           <div className="flex rounded bg-[#111419] border border-[#282e39] p-0.5">
             <button
@@ -558,7 +845,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           </div>
 
           {viewMode === '3d' && (
-            <div className="flex items-center gap-0.5 ml-1">
+            <div className="flex flex-wrap items-center gap-0.5 ml-1">
               {(
                 [
                   ['isometric', 'Iso'],
@@ -566,12 +853,23 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                   ['back', 'Posterior'],
                   ['top', 'Superior'],
                   ['side', 'Lateral'],
+                  ...(isSnapFit
+                    ? ([
+                        ['tab-detail', 'Detalle Pestaña'],
+                        ['housing-detail', 'Detalle Alojamiento'],
+                      ] as Array<[CameraPreset, string]>)
+                    : []),
                 ] as Array<[CameraPreset, string]>
               ).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => selectPreset(id)}
+                  onClick={() => {
+                    if (id === 'tab-detail' || id === 'housing-detail') {
+                      setInspectionMode(true);
+                    }
+                    selectPreset(id);
+                  }}
                   className={`px-2 py-1 rounded text-[10px] font-medium cursor-pointer ${
                     preset === id
                       ? 'bg-[#212938] text-[#60a5fa] border border-[#3b82f6]/40'
@@ -585,14 +883,74 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {viewMode === '3d' && (
             <>
+              {/* MODO INSPECCIÓN DE ENCASTRES */}
+              <button
+                type="button"
+                onClick={() => setInspectionMode((v) => !v)}
+                title="Resaltar pestañas, alojamientos, retenedores, holguras y zonas de contacto"
+                className={`px-2 py-1 rounded text-[10px] font-semibold border flex items-center gap-1 cursor-pointer ${
+                  inspectionMode
+                    ? 'bg-[#122e36] border-[#22d3ee]/60 text-[#67e8f9]'
+                    : 'bg-[#111419] border-[#282e39] text-[#94a3b8] hover:text-white'
+                }`}
+              >
+                <ScanSearch className="w-3 h-3" />
+                <span>Inspección Encastres</span>
+              </button>
+
+              {/* Transparent X-ray body */}
+              <button
+                type="button"
+                onClick={() => setTransparentBody((v) => !v)}
+                title="Vista transparente del cuerpo para inspeccionar encastres internos"
+                className={`px-2 py-1 rounded text-[10px] font-medium border flex items-center gap-1 cursor-pointer ${
+                  transparentBody
+                    ? 'bg-[#261e38] border-[#c084fc]/50 text-[#e9d5ff]'
+                    : 'bg-transparent border-[#282e39] text-[#7c889b] hover:text-[#e2e8f0]'
+                }`}
+              >
+                <Eye className="w-3 h-3" />
+                <span>Rayos X</span>
+              </button>
+
+              {/* Insertion illustrative animation toggle */}
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !animActive;
+                  setAnimActive(next);
+                  if (next) {
+                    setExploded(false);
+                    setAnimProgress(0);
+                    setAnimPlaying(true);
+                  } else {
+                    setAnimPlaying(false);
+                    setAnimProgress(1);
+                  }
+                }}
+                title="Animación ilustrativa del orden de montaje (acrílico + base)"
+                className={`px-2 py-1 rounded text-[10px] font-medium border flex items-center gap-1 cursor-pointer ${
+                  animActive
+                    ? 'bg-[#172b22] border-emerald-500/50 text-emerald-300'
+                    : 'bg-transparent border-[#282e39] text-[#7c889b] hover:text-[#e2e8f0]'
+                }`}
+              >
+                <Play className="w-3 h-3" />
+                <span>Animación Montaje</span>
+              </button>
+
               {/* Exploded view toggle + slider */}
               <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#111419] border border-[#282e39]">
                 <button
                   type="button"
-                  onClick={() => setExploded((v) => !v)}
+                  onClick={() => {
+                    setAnimActive(false);
+                    setAnimPlaying(false);
+                    setExploded((v) => !v);
+                  }}
                   className={`flex items-center gap-1 text-[11px] font-medium cursor-pointer ${
                     exploded ? 'text-[#60a5fa]' : 'text-[#94a3b8] hover:text-white'
                   }`}
@@ -666,9 +1024,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               Sin diseño vectorial cargado
             </h2>
             <p className="text-[12px] text-[#7e8a9c] max-w-md leading-relaxed">
-              Importa un archivo <span className="font-mono text-[#93c5fd]">.DXF</span> desde el panel
-              izquierdo o elige uno de los DXF de prueba en la barra superior para generar el cuerpo,
-              rebaje de acrílico, base desmontable, tornillería y distribución LED.
+              Elegí el <span className="text-[#93c5fd] font-medium">Sistema de Ensamblaje</span>{' '}
+              (Mixto con tornillos o 100% Encastrable Snap-Fit), importá un archivo{' '}
+              <span className="font-mono text-[#93c5fd]">.DXF</span> desde el panel izquierdo o
+              seleccioná uno de los DXF de prueba en la barra superior.
             </p>
           </div>
         ) : viewMode === '2d' ? (
@@ -677,20 +1036,31 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           <Canvas
             dpr={[1, 2]}
             camera={{ fov: 40, near: 0.5, far: 4000, position: [140, -80, 180] }}
-            onPointerMissed={() => onSelectComponent(null)}
+            onPointerMissed={() => {
+              onSelectComponent(null);
+              setSelectedSnapTabId(null);
+            }}
           >
             <SceneContent
               generated={generated}
               params={params}
               visibility={visibility}
               selectedComponent={selectedComponent}
+              selectedSnapTabId={selectedSnapTabId}
               exploded={exploded}
               explodeDistance={explodeDistance}
+              transparentBody={transparentBody}
+              inspectionMode={inspectionMode}
+              animActive={animActive}
+              animProgress={animProgress}
+              animPlaying={animPlaying}
+              onAnimTick={handleAnimTick}
               showPrintBed={showPrintBed}
               showDimensions={showDimensions}
               preset={preset}
               presetVersion={presetVersion}
               onSelectComponent={onSelectComponent}
+              onSelectSnapTab={setSelectedSnapTabId}
             />
           </Canvas>
         ) : (
@@ -701,9 +1071,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
         {/* General Dimensions HUD Overlay */}
         {generated && showDimensions && (
-          <div className="absolute bottom-3 left-3 bg-[#15181e]/90 border border-[#282e39] rounded px-3 py-2 text-[11px] font-mono text-[#cbd5e1] pointer-events-none flex flex-col gap-0.5">
+          <div className="absolute bottom-3 left-3 bg-[#15181e]/92 border border-[#282e39] rounded px-3 py-2 text-[11px] font-mono text-[#cbd5e1] pointer-events-none flex flex-col gap-0.5">
             <div className="text-[10px] uppercase tracking-wider text-[#7c8aa0] font-sans font-semibold mb-0.5">
-              Medidas Reales ({generated.letterName})
+              Medidas Reales ({generated.letterName}) ·{' '}
+              {generated.assemblySystem === 'snap-fit' ? '100% Snap-Fit' : 'Mixto Tornillos'}
             </div>
             <div>
               Ancho × Alto:{' '}
@@ -718,9 +1089,162 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 (cavidad {generated.cavityDepthMm.toFixed(1)} mm)
               </span>
             </div>
-            <div>
-              LEDs: <span className="text-amber-300">{generated.leds.length}</span> · Tornillos:{' '}
-              <span className="text-[#e2e8f0]">{generated.screws.length}</span>
+            {generated.assemblySystem === 'snap-fit' ? (
+              <div>
+                LEDs: <span className="text-amber-300">{generated.leds.length}</span> · Pestañas:{' '}
+                <span className="text-[#22d3ee]">{generated.snapTabs.length}</span> · Retenedores:{' '}
+                <span className="text-[#fbbf24]">{generated.acrylicRetainers.length}</span>
+              </div>
+            ) : (
+              <div>
+                LEDs: <span className="text-amber-300">{generated.leds.length}</span> · Tornillos:{' '}
+                <span className="text-[#e2e8f0]">{generated.screws.length}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Snap-Fit Inspection Mode Legend & Selected Tab Inspector */}
+        {generated && inspectionMode && viewMode === '3d' && (
+          <div className="absolute top-3 right-3 w-64 bg-[#12161d]/95 border border-[#22d3ee]/40 rounded p-2.5 text-[10.5px] text-[#d5e0ef] flex flex-col gap-1.5">
+            <div className="flex items-center justify-between font-semibold text-[#67e8f9]">
+              <span className="flex items-center gap-1.5">
+                <ScanSearch className="w-3.5 h-3.5" />
+                MODO INSPECCIÓN ENCASTRES
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[9.5px] font-mono text-[#9eb0c7]">
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-sm bg-[#22d3ee]" /> Pestañas
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-sm bg-[#c084fc]" /> Alojamientos
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-sm bg-[#f59e0b]" /> Ret. Acrílico
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-[#34d399]" /> Contacto
+              </span>
+            </div>
+
+            {isSnapFit && generated.snapTabs.length > 0 && (
+              <>
+                <div className="flex items-center gap-1 pt-1 border-t border-[#232b38]">
+                  <span className="text-[9.5px] text-[#8fa1b9]">Pestaña:</span>
+                  <select
+                    value={selectedSnapTabId ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value || null;
+                      setSelectedSnapTabId(val);
+                      if (val) selectPreset('tab-detail');
+                    }}
+                    className="flex-1 bg-[#181e28] border border-[#2d3646] rounded px-1.5 py-0.5 text-[10px] text-white outline-none"
+                  >
+                    <option value="">Seleccionar pestaña (clic en esfera)...</option>
+                    {generated.snapTabs.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.id} · ε={t.strainPercent.toFixed(2)}%
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedTab && (
+                  <div className="p-1.5 rounded bg-[#0d1117] border border-[#263042] font-mono text-[9.5px] flex flex-col gap-0.5 text-[#b5c3d6]">
+                    <div className="flex justify-between text-[#67e8f9] font-semibold">
+                      <span>{selectedTab.id}</span>
+                      <span>{selectedTab.adaptedToCurve ? 'Curva adaptada' : 'Tramo recto'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Deformación:</span>
+                      <span>
+                        {selectedTab.strainPercent.toFixed(2)}% / {selectedTab.maxAllowableStrainPercent}%
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Traba / Alojamiento:</span>
+                      <span>
+                        {selectedTab.retentionHeightMm.toFixed(2)} / {selectedTab.pocketDepthMm.toFixed(2)} mm
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Ángulos (Ent / Lib):</span>
+                      <span>
+                        {selectedTab.entryAngleDeg}° / {selectedTab.releaseAngleDeg}°
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Holgura:</span>
+                      <span>{selectedTab.clearanceMm.toFixed(2)} mm</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => selectPreset('housing-detail')}
+                      className="mt-1 py-1 px-2 rounded bg-[#1d283a] hover:bg-[#27364f] text-[#93c5fd] flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Focus className="w-3 h-3" />
+                      <span>Enfocar alojamiento</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Insertion Illustrative Animation Controls */}
+        {generated && animActive && viewMode === '3d' && (
+          <div className="absolute bottom-3 right-3 w-72 bg-[#141921]/95 border border-emerald-700/50 rounded p-2.5 text-[10.5px] text-[#d5e0ef] flex flex-col gap-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-emerald-300">
+                Animación Ilustrativa de Montaje
+              </span>
+              <span className="font-mono text-[10px] text-[#9eb0c7]">
+                {Math.round(animProgress * 100)}%
+              </span>
+            </div>
+            <div className="text-[9.5px] text-[#8fa1b9]">
+              {animProgress < 0.45
+                ? 'Paso 1: Acrílico entra desde atrás hacia el labio frontal.'
+                : animProgress < 0.99
+                  ? 'Paso 2: Base posterior avanza hasta encastrar en el cuerpo.'
+                  : 'Bloqueo final alcanzado (movimiento ilustrativo, sin simulación física).'}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (animProgress >= 0.99) setAnimProgress(0);
+                  setAnimPlaying((p) => !p);
+                }}
+                className="p-1 rounded bg-[#1e293b] hover:bg-[#2a3950] text-emerald-300 cursor-pointer"
+              >
+                {animPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={animProgress}
+                onChange={(e) => {
+                  setAnimPlaying(false);
+                  setAnimProgress(Number(e.target.value));
+                }}
+                className="flex-1 h-1 bg-[#282e38] rounded appearance-none cursor-pointer accent-emerald-400"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setAnimPlaying(false);
+                  setAnimProgress(0);
+                }}
+                title="Reiniciar animación"
+                className="p-1 rounded bg-[#1e293b] hover:bg-[#2a3950] text-[#94a3b8] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         )}

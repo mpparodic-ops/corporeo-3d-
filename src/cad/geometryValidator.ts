@@ -1,12 +1,16 @@
 import type {
+  AcrylicRetainerPlacement,
   CorporeoParams,
   DetectedLetter,
   LedPlacement,
   ScrewPlacement,
+  SnapTabPlacement,
   TransferableMeshData,
   ValidationIssue,
   ValidationSeverity,
+  VirtualAssemblyReport,
 } from '../types/corporeo';
+import { MATERIAL_SNAP_PROFILES } from '../types/defaults';
 
 export interface ValidationContext {
   letter: DetectedLetter;
@@ -20,6 +24,12 @@ export interface ValidationContext {
   acrylicSupportAreaMm2: number;
   screws: ScrewPlacement[];
   skippedScrewsCount: number;
+  snapTabs: SnapTabPlacement[];
+  requestedSnapTabsCount: number;
+  acrylicRetainers: AcrylicRetainerPlacement[];
+  requestedRetainersCount: number;
+  acrylicOuterSkinThicknessMm: number;
+  virtualAssembly: VirtualAssemblyReport | null;
   leds: LedPlacement[];
   ledUsableAreaMm2: number;
   cableExitValid: boolean;
@@ -27,7 +37,7 @@ export interface ValidationContext {
 }
 
 /**
- * Validates geometric, manufacturing, manifold, and 3D-printing constraints before STL/DXF export.
+ * Validates geometric, manufacturing, snap-fit mechanics, manifold, and 3D-printing constraints.
  */
 export function validateLetterGeometry(ctx: ValidationContext): {
   issues: ValidationIssue[];
@@ -168,38 +178,205 @@ export function validateLetterGeometry(ctx: ValidationContext): {
     });
   }
 
-  // 5. Fasteners & material safety
-  if (ctx.screws.length === 0) {
-    push({
-      id: 'screws-none',
-      component: 'tornillos',
-      severity: 'yellow',
-      title: 'Sin alojamientos para tornillos válidos',
-      detail:
-        'No se encontró espacio suficiente dentro de la cavidad para alojar tornillos con el margen de seguridad requerido.',
-    });
-  } else {
-    push({
-      id: 'screws-ok',
-      component: 'tornillos',
-      severity: 'green',
-      title: `${ctx.screws.length} punto(s) de fijación válidos`,
-      detail:
-        params.fasteningMode === 'radial-perimeter'
-          ? `Fijación radial perimetral ${params.screwStandard} sin obstruir el ingreso del acrílico.`
-          : `Fijación axial posterior ${params.screwStandard}.`,
-    });
-  }
+  // 5. System-specific mechanical joint checks
+  if (params.assemblySystem === 'mixed-screws') {
+    if (ctx.screws.length === 0) {
+      push({
+        id: 'screws-none',
+        component: 'tornillos',
+        severity: 'yellow',
+        title: 'Sin alojamientos para tornillos válidos',
+        detail:
+          'No se encontró espacio suficiente dentro de la cavidad para alojar tornillos con el margen de seguridad requerido.',
+      });
+    } else {
+      push({
+        id: 'screws-ok',
+        component: 'tornillos',
+        severity: 'green',
+        title: `${ctx.screws.length} punto(s) de fijación válidos`,
+        detail:
+          params.fasteningMode === 'radial-perimeter'
+            ? `Fijación radial perimetral ${params.screwStandard} sin obstruir el ingreso del acrílico.`
+            : `Fijación axial posterior ${params.screwStandard}.`,
+      });
+    }
 
-  if (params.fasteningMode === 'axial-rear' && ctx.screws.length > 0) {
-    push({
-      id: 'axial-acrylic-conflict',
-      component: 'tornillos',
-      severity: 'yellow',
-      title: 'Posible interferencia de torretas axiales con ingreso trasero del acrílico',
-      detail:
-        'En modo axial posterior, las torretas internas sobresalen de la pared trasera. Usa modo "Perimetral al encastre" si el acrílico entra desde atrás.',
-    });
+    if (params.fasteningMode === 'axial-rear' && ctx.screws.length > 0) {
+      push({
+        id: 'axial-acrylic-conflict',
+        component: 'tornillos',
+        severity: 'yellow',
+        title: 'Posible interferencia de torretas axiales con ingreso trasero del acrílico',
+        detail:
+          'En modo axial posterior, las torretas internas sobresalen de la pared trasera. Usa modo "Perimetral al encastre" si el acrílico entra desde atrás.',
+      });
+    }
+  } else {
+    // OPCIÓN B — SISTEMA 100% SNAP-FIT
+    const mat = MATERIAL_SNAP_PROFILES[params.printMaterial];
+
+    if (params.printMaterial === 'PLA') {
+      push({
+        id: 'snap-pla-fatigue',
+        component: 'impresion',
+        severity: 'yellow',
+        title: 'PLA presenta fatiga y fluencia lenta en encastres Snap-Fit',
+        detail:
+          'El PLA es rígido y propenso a fracturarse o perder retención con el tiempo/calor de LEDs. Se recomienda PETG, ASA o ABS para las pestañas flexibles.',
+      });
+    }
+
+    // Base Snap-Fit Tabs
+    if (ctx.snapTabs.length === 0) {
+      push({
+        id: 'snap-tabs-none',
+        component: 'pestanas',
+        severity: 'red',
+        title: 'Sin pestañas Snap-Fit viables en el perímetro',
+        detail:
+          'La geometría de la letra es demasiado estrecha o con esquinas muy próximas para alojar pestañas flexibles con espacio de flexión. Reduce el ancho/espesor de pestaña o la distancia a esquinas.',
+      });
+    } else if (ctx.snapTabs.length < ctx.requestedSnapTabsCount) {
+      push({
+        id: 'snap-tabs-partial',
+        component: 'pestanas',
+        severity: 'yellow',
+        title: `${ctx.snapTabs.length} de ${ctx.requestedSnapTabsCount} pestañas Snap-Fit ubicadas`,
+        detail:
+          'Se omitieron ubicaciones en zonas estrechas, esquinas o radios cerrados para evitar rigidez excesiva o interferencia entre paredes.',
+      });
+    } else {
+      push({
+        id: 'snap-tabs-ok',
+        component: 'pestanas',
+        severity: 'green',
+        title: `${ctx.snapTabs.length} pestañas Snap-Fit distribuidas`,
+        detail: `Adaptadas a tramos rectos y curvos · Altura de retención ${params.snapRetentionHeightMm.toFixed(2)} mm · Alojamiento ${params.snapPocketDepthMm.toFixed(2)} mm.`,
+      });
+    }
+
+    // Mechanical strain check on Base tabs
+    const maxTabStrain = ctx.snapTabs.reduce((m, t) => Math.max(m, t.strainPercent), 0);
+    if (ctx.snapTabs.length > 0) {
+      if (maxTabStrain > mat.fractureStrainPercent) {
+        push({
+          id: 'snap-strain-fracture',
+          component: 'pestanas',
+          severity: 'red',
+          title: 'Riesgo de rotura en pestañas de la base',
+          detail: `Deformación calculada (${maxTabStrain.toFixed(2)}%) supera el límite de fractura de ${params.printMaterial} (${mat.fractureStrainPercent}%). Aumenta longitud de pestaña, reduce espesor o reduce altura de retención.`,
+        });
+      } else if (maxTabStrain > mat.allowableStrainPercent) {
+        push({
+          id: 'snap-strain-yield',
+          component: 'pestanas',
+          severity: 'yellow',
+          title: 'Pestañas muy exigidas (deformación plástica / fatiga)',
+          detail: `Deformación (${maxTabStrain.toFixed(2)}%) excede el rango elástico seguro de ${params.printMaterial} (${mat.allowableStrainPercent}%).`,
+        });
+      } else {
+        push({
+          id: 'snap-strain-ok',
+          component: 'pestanas',
+          severity: 'green',
+          title: 'Flexión elástica de pestañas dentro del rango seguro',
+          detail: `Deformación máx. ${maxTabStrain.toFixed(2)}% ≤ límite elástico ${params.printMaterial} (${mat.allowableStrainPercent}%).`,
+        });
+      }
+    }
+
+    if (params.snapTabThicknessMm < params.nozzleDiameterMm * 1.8) {
+      push({
+        id: 'snap-tab-too-thin',
+        component: 'pestanas',
+        severity: 'yellow',
+        title: 'Espesor de pestaña delgado para boquilla',
+        detail: `Espesor ${params.snapTabThicknessMm.toFixed(2)} mm (< 2 perímetros de ${params.nozzleDiameterMm} mm).`,
+      });
+    }
+
+    if (params.snapEntryAngleDeg > 52) {
+      push({
+        id: 'snap-entry-steep',
+        component: 'pestanas',
+        severity: 'yellow',
+        title: 'Ángulo de entrada muy pronunciado',
+        detail: `Ángulo de entrada de ${params.snapEntryAngleDeg}° aumenta la fuerza necesaria al insertar la base (recomendado 25°–40°).`,
+      });
+    }
+
+    if (params.snapPocketDepthMm >= params.wallThicknessMm - 0.3) {
+      push({
+        id: 'snap-pocket-through',
+        component: 'alojamientos',
+        severity: 'yellow',
+        title: 'Alojamiento pasante / pared exterior muy fina',
+        detail: `La profundidad de alojamiento (${params.snapPocketDepthMm.toFixed(2)} mm) alcanza casi todo el espesor de pared (${params.wallThicknessMm.toFixed(2)} mm) creando ventana visible al exterior.`,
+      });
+    }
+
+    // Acrylic Retainers checks
+    if (ctx.acrylicRetainers.length === 0) {
+      push({
+        id: 'acrylic-retainers-none',
+        component: 'retenedores',
+        severity: 'red',
+        title: 'Sin retenedores elásticos viables para el acrílico',
+        detail:
+          'No hay espacio axial o perimetral suficiente para los retenedores del acrílico. Aumenta la profundidad total o reduce la longitud de retenedores.',
+      });
+    } else if (ctx.acrylicRetainers.length < ctx.requestedRetainersCount) {
+      push({
+        id: 'acrylic-retainers-partial',
+        component: 'retenedores',
+        severity: 'yellow',
+        title: `${ctx.acrylicRetainers.length} de ${ctx.requestedRetainersCount} retenedores de acrílico colocados`,
+        detail:
+          'Cantidad ajustada automáticamente para no invadir contraformas ni esquinas cerradas.',
+      });
+    } else {
+      push({
+        id: 'acrylic-retainers-ok',
+        component: 'retenedores',
+        severity: 'green',
+        title: `${ctx.acrylicRetainers.length} retenedores elásticos de acrílico`,
+        detail: `Acrílico entra rígido desde atrás; las pestañas del cuerpo flexionan hacia las ranuras de liberación (${params.acrylicReleaseDepthMm.toFixed(2)} mm).`,
+      });
+    }
+
+    if (ctx.acrylicOuterSkinThicknessMm < 0.35) {
+      push({
+        id: 'acrylic-skin-critical',
+        component: 'retenedores',
+        severity: 'red',
+        title: 'Ranura de liberación perfora pared exterior',
+        detail: `Pared restante detrás del retenedor (${ctx.acrylicOuterSkinThicknessMm.toFixed(2)} mm) es crítica. Aumenta espesor de pared o reduce espesor/liberación del retenedor.`,
+      });
+    } else if (ctx.acrylicOuterSkinThicknessMm < params.nozzleDiameterMm * 1.9) {
+      push({
+        id: 'acrylic-skin-thin',
+        component: 'retenedores',
+        severity: 'yellow',
+        title: 'Pared exterior delgada en zona de retenedores',
+        detail: `Quedan ${ctx.acrylicOuterSkinThicknessMm.toFixed(2)} mm detrás de la ranura de liberación. Para mayor opacidad LED se sugiere pared ≥ ${(params.acrylicRetainerThicknessMm + params.acrylicReleaseDepthMm + params.nozzleDiameterMm * 2).toFixed(1)} mm.`,
+      });
+    }
+
+    // Virtual assembly checks summary (any red check blocks STL export)
+    if (ctx.virtualAssembly) {
+      for (const chk of ctx.virtualAssembly.checks) {
+        if (!chk.passed && chk.severity === 'red') {
+          push({
+            id: chk.id,
+            component: 'general',
+            severity: 'red',
+            title: `Falla prueba virtual: ${chk.label}`,
+            detail: chk.detail,
+          });
+        }
+      }
+    }
   }
 
   // 6. LEDs & cable exit
@@ -299,7 +476,6 @@ export function validateLetterGeometry(ctx: ValidationContext): {
   const checkBed = (mesh: TransferableMeshData | null, label: string) => {
     if (!mesh || mesh.triangleCount === 0) return;
     const [sx, sy, sz] = mesh.bbox.size;
-    // Allow 90-degree XY rotation on bed
     const fitsXYNormal = sx <= params.bedWidthMm && sy <= params.bedDepthMm;
     const fitsXYRotated = sy <= params.bedWidthMm && sx <= params.bedDepthMm;
     const fitsZ = sz <= params.maxPrintHeightMm;

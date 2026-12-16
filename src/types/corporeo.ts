@@ -71,6 +71,7 @@ export interface DxfParseResult {
   errors: string[];
 }
 
+export type AssemblySystem = 'mixed-screws' | 'snap-fit';
 export type FasteningMode = 'radial-perimeter' | 'axial-rear';
 export type ScrewStandard = 'M2.5' | 'M3' | 'M4' | 'custom';
 export type LedOrientation = 'auto' | 'horizontal' | 'vertical';
@@ -78,6 +79,9 @@ export type CableExitZone = 'bottom' | 'center' | 'top' | 'left' | 'right' | 'no
 export type PrintMaterial = 'PLA' | 'PETG' | 'ABS' | 'ASA';
 
 export interface CorporeoParams {
+  // Sistema constructivo
+  assemblySystem: AssemblySystem;
+
   // Escala y DXF
   unitOverride: DxfUnitCode;
   unitScaleToMm: number;
@@ -101,7 +105,16 @@ export interface CorporeoParams {
   acrylicLateralClearanceMm: number;
   acrylicDimensionalCompMm: number;
 
-  // Base posterior, encastre y tornillos
+  // Retenedores elásticos del acrílico (Sistema Snap-Fit)
+  acrylicRetainerCount: number;
+  acrylicRetainerWidthMm: number;
+  acrylicRetainerLengthMm: number;
+  acrylicRetainerHeightMm: number;
+  acrylicRetainerThicknessMm: number;
+  acrylicReleaseDepthMm: number;
+  acrylicRetainerSpacingMm: number;
+
+  // Base posterior, encastre y tornillos (Sistema Mixto)
   baseThicknessMm: number;
   interlockWidthMm: number;
   interlockHeightMm: number;
@@ -115,6 +128,19 @@ export interface CorporeoParams {
   screwSpacingMm: number;
   wallSafetyMarginMm: number;
   orientBaseFlatForExport: boolean;
+
+  // Sistema Snap-Fit Perimetral (Base <-> Cuerpo)
+  snapTabCount: number;
+  snapTabLengthMm: number;
+  snapTabWidthMm: number;
+  snapTabThicknessMm: number;
+  snapRetentionHeightMm: number;
+  snapPocketDepthMm: number;
+  snapEntryAngleDeg: number;
+  snapReleaseAngleDeg: number;
+  snapClearanceMm: number;
+  snapTabSpacingMm: number;
+  snapCornerDistanceMm: number;
 
   // Iluminación LED
   ledLengthMm: number;
@@ -164,6 +190,74 @@ export interface ScrewPlacement {
   valid: boolean;
 }
 
+export interface SnapTabPlacement {
+  id: string;
+  position: Vec3; // center at base of hook
+  normal: Vec2; // outward direction toward wall
+  tangent: Vec2; // tangent along perimeter
+  angleDeg: number;
+  widthMm: number;
+  lengthMm: number;
+  thicknessMm: number;
+  retentionHeightMm: number;
+  pocketDepthMm: number;
+  clearanceMm: number;
+  entryAngleDeg: number;
+  releaseAngleDeg: number;
+  zRootMm: number;
+  zTipMm: number;
+  zCatchMm: number;
+  strainPercent: number;
+  maxAllowableStrainPercent: number;
+  adaptedToCurve: boolean;
+  isCounterform: boolean;
+  hasHousingMatch: boolean;
+  valid: boolean;
+  statusNote: string;
+}
+
+export interface AcrylicRetainerPlacement {
+  id: string;
+  position: Vec3; // center at hook engagement Z
+  normal: Vec2; // outward direction into body wall
+  tangent: Vec2;
+  angleDeg: number;
+  widthMm: number;
+  lengthMm: number;
+  thicknessMm: number;
+  retentionHeightMm: number;
+  releaseDepthMm: number;
+  zRootMm: number;
+  zHookMm: number;
+  zTipMm: number;
+  strainPercent: number;
+  maxAllowableStrainPercent: number;
+  adaptedToCurve: boolean;
+  valid: boolean;
+}
+
+export interface VirtualAssemblyCheckItem {
+  id: string;
+  label: string;
+  passed: boolean;
+  severity: ValidationSeverity;
+  detail: string;
+}
+
+export interface VirtualAssemblyReport {
+  compatible: boolean;
+  checks: VirtualAssemblyCheckItem[];
+  matchedTabsCount: number;
+  requestedTabsCount: number;
+  matchedRetainersCount: number;
+  requestedRetainersCount: number;
+  insertionDepthOk: boolean;
+  clearanceOk: boolean;
+  interferenceFree: boolean;
+  lockPositionOk: boolean;
+  disassemblyFeasible: boolean;
+}
+
 export interface LedPlacement {
   id: string;
   center: Vec2;
@@ -176,7 +270,15 @@ export interface LedPlacement {
 
 export type ValidationSeverity = 'green' | 'yellow' | 'red';
 
-export type ComponentId = 'cuerpo' | 'base' | 'acrilico' | 'tornillos' | 'leds';
+export type ComponentId =
+  | 'cuerpo'
+  | 'base'
+  | 'acrilico'
+  | 'tornillos'
+  | 'leds'
+  | 'pestanas'
+  | 'alojamientos'
+  | 'retenedores';
 
 export interface ValidationIssue {
   id: string;
@@ -190,6 +292,7 @@ export interface ValidationIssue {
 export interface GeneratedLetterResult {
   letterId: string;
   letterName: string;
+  assemblySystem: AssemblySystem;
   bbox2D: BoundingBox2D;
   cavityDepthMm: number;
   bodyMesh: TransferableMeshData | null;
@@ -202,6 +305,12 @@ export interface GeneratedLetterResult {
   acrylicSupportAreaMm2: number;
   screws: ScrewPlacement[];
   screwHardwareMesh: TransferableMeshData | null;
+  snapTabs: SnapTabPlacement[];
+  acrylicRetainers: AcrylicRetainerPlacement[];
+  snapTabsHighlightMesh: TransferableMeshData | null;
+  snapHousingsHighlightMesh: TransferableMeshData | null;
+  acrylicRetainersHighlightMesh: TransferableMeshData | null;
+  virtualAssembly: VirtualAssemblyReport | null;
   leds: LedPlacement[];
   ledTotalPowerW: number;
   ledTotalCurrentA: number;
@@ -218,6 +327,9 @@ export interface ComponentVisibility {
   acrilico: boolean;
   tornillos: boolean;
   leds: boolean;
+  pestanas: boolean;
+  alojamientos: boolean;
+  retenedores: boolean;
 }
 
 export type RightTabId =

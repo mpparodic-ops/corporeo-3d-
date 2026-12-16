@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Archive,
   Box,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Download,
   FileSpreadsheet,
+  Layers,
   Lightbulb,
   Printer,
   Ruler,
@@ -13,7 +16,9 @@ import {
   Square,
   Wrench,
 } from 'lucide-react';
+import { getExportFileNames, sanitizeFilePrefix } from '../cad/threeMfExporter';
 import type {
+  CableExitZone,
   CorporeoParams,
   DxfParseResult,
   FasteningMode,
@@ -22,9 +27,13 @@ import type {
   PrintMaterial,
   RightTabId,
   ScrewStandard,
-  CableExitZone,
 } from '../types/corporeo';
-import { LED_MODULE_PRESETS, SCREW_PRESETS } from '../types/defaults';
+import {
+  LED_MODULE_PRESETS,
+  MATERIAL_SNAP_PROFILES,
+  SCREW_PRESETS,
+} from '../types/defaults';
+import { AssemblySystemSelector } from './AssemblySystemSelector';
 import { NumericField } from './ui/NumericField';
 import { ValidationPanel } from './ValidationPanel';
 
@@ -71,6 +80,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onExportLetterZip,
   onExportAllLettersZip,
 }) => {
+  const [showSystemCards, setShowSystemCards] = useState(true);
+  const isSnapFit = params.assemblySystem === 'snap-fit';
+  const matSnap = MATERIAL_SNAP_PROFILES[params.printMaterial];
+
   const activeLetter = dxfResult?.letters.find((l) => l.id === generated?.letterId) ?? dxfResult?.letters[0];
   const aspectRatio =
     activeLetter && activeLetter.bbox.height > 0
@@ -79,11 +92,68 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
   const currentWidth = generated?.bbox2D.width ?? activeLetter?.bbox.width ?? 0;
   const currentHeight = generated?.bbox2D.height ?? activeLetter?.bbox.height ?? params.targetHeightMm;
+  const activePrefix = generated
+    ? sanitizeFilePrefix(generated.letterName || generated.letterId)
+    : 'PIEZA';
+  const exportNames = getExportFileNames(activePrefix, params.assemblySystem);
 
   return (
-    <aside className="w-80 lg:w-88 bg-[#16191e] border-l border-[#272c35] flex flex-col shrink-0 overflow-hidden select-none">
+    <aside className="w-80 lg:w-92 bg-[#16191e] border-l border-[#272c35] flex flex-col shrink-0 overflow-hidden select-none">
+      {/* Persistent SISTEMA DE ENSAMBLAJE bar + collapsible technical schematics */}
+      <div className="bg-[#12151b] border-b border-[#272c35] px-2.5 py-2 flex flex-col gap-1.5 shrink-0">
+        <div className="flex items-center justify-between gap-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#93c5fd]">
+            Sistema de Ensamblaje
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowSystemCards((v) => !v)}
+            className="text-[10px] text-[#8b98ac] hover:text-white flex items-center gap-0.5 cursor-pointer"
+          >
+            <span>{showSystemCards ? 'Ocultar esquema' : 'Ver esquema'}</span>
+            {showSystemCards ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={() => onUpdateParams({ assemblySystem: 'mixed-screws' })}
+            className={`px-2 py-1.5 rounded border text-[10px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              !isSnapFit
+                ? 'bg-[#1d283a] border-[#3b82f6] text-white'
+                : 'bg-[#161a21] border-[#272e3a] text-[#8c98ab] hover:text-white'
+            }`}
+          >
+            <Wrench className="w-3 h-3 text-[#60a5fa] shrink-0" />
+            <span className="truncate">A · Mixto Tornillos</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onUpdateParams({ assemblySystem: 'snap-fit' })}
+            className={`px-2 py-1.5 rounded border text-[10px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+              isSnapFit
+                ? 'bg-[#132924] border-[#10b981] text-white'
+                : 'bg-[#161a21] border-[#272e3a] text-[#8c98ab] hover:text-white'
+            }`}
+          >
+            <Layers className="w-3 h-3 text-[#34d399] shrink-0" />
+            <span className="truncate">B · 100% Snap-Fit</span>
+          </button>
+        </div>
+      </div>
+
+      {showSystemCards && (
+        <div className="max-h-64 overflow-y-auto shrink-0">
+          <AssemblySystemSelector
+            value={params.assemblySystem}
+            onChange={(sys) => onUpdateParams({ assemblySystem: sys })}
+          />
+        </div>
+      )}
+
       {/* 7-tab technical selector */}
-      <div className="grid grid-cols-4 gap-px bg-[#242933] border-b border-[#272c35]">
+      <div className="grid grid-cols-4 gap-px bg-[#242933] border-b border-[#272c35] shrink-0">
         {TABS.map((tab) => {
           const active = tab.id === activeTab;
           return (
@@ -284,6 +354,92 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ acrylicDimensionalCompMm: v })}
             />
 
+            {isSnapFit && (
+              <div className="mt-2 pt-2 border-t border-[#262c36] flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[10.5px] font-semibold uppercase tracking-wider text-[#fbbf24]">
+                    Retenedores Elásticos (Snap-Fit)
+                  </h3>
+                  {generated && (
+                    <span className="text-[10px] font-mono text-[#fcd34d]">
+                      {generated.acrylicRetainers.length}/{params.acrylicRetainerCount} uds.
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] text-[#7a8699] leading-relaxed">
+                  El acrílico entra rígido desde atrás; las pestañas impresas del cuerpo flexionan hacia las
+                  ranuras de liberación para retenerlo sin tornillos ni adhesivos.
+                </p>
+
+                <NumericField
+                  label="Cantidad de retenedores"
+                  value={params.acrylicRetainerCount}
+                  unit="uds"
+                  min={2}
+                  max={24}
+                  step={1}
+                  slider
+                  onChange={(v) => onUpdateParams({ acrylicRetainerCount: Math.round(v) })}
+                />
+
+                <NumericField
+                  label="Ancho de retenedores"
+                  value={params.acrylicRetainerWidthMm}
+                  min={3}
+                  max={20}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ acrylicRetainerWidthMm: v })}
+                />
+
+                <NumericField
+                  label="Longitud de retenedores"
+                  value={params.acrylicRetainerLengthMm}
+                  min={3}
+                  max={20}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ acrylicRetainerLengthMm: v })}
+                />
+
+                <NumericField
+                  label="Altura de retención (traba)"
+                  value={params.acrylicRetainerHeightMm}
+                  min={0.25}
+                  max={2.0}
+                  step={0.05}
+                  onChange={(v) => onUpdateParams({ acrylicRetainerHeightMm: v })}
+                />
+
+                <NumericField
+                  label="Espesor de pestañas flexibles"
+                  value={params.acrylicRetainerThicknessMm}
+                  min={0.45}
+                  max={2.5}
+                  step={0.05}
+                  onChange={(v) => onUpdateParams({ acrylicRetainerThicknessMm: v })}
+                />
+
+                <NumericField
+                  label="Profundidad de liberación"
+                  value={params.acrylicReleaseDepthMm}
+                  min={0.3}
+                  max={2.5}
+                  step={0.05}
+                  hint="Espacio detrás del retenedor para flexión y desmontaje trasero."
+                  onChange={(v) => onUpdateParams({ acrylicReleaseDepthMm: v })}
+                />
+
+                <NumericField
+                  label="Separación entre retenedores"
+                  value={params.acrylicRetainerSpacingMm}
+                  min={12}
+                  max={150}
+                  step={2}
+                  slider
+                  onChange={(v) => onUpdateParams({ acrylicRetainerSpacingMm: v })}
+                />
+              </div>
+            )}
+
             {generated && (
               <div className="mt-1 p-2 rounded bg-[#121417] border border-[#242933] text-[10px] font-mono flex flex-col gap-1 text-[#9aa6b8]">
                 <div className="flex justify-between">
@@ -331,7 +487,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         {activeTab === 'base' && (
           <div className="flex flex-col gap-2">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Base Posterior, Encastre y Tornillos
+              {isSnapFit
+                ? 'Base Posterior y Snap-Fit Perimetral'
+                : 'Base Posterior, Encastre y Tornillos'}
             </h2>
 
             <NumericField
@@ -344,144 +502,284 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ baseThicknessMm: v })}
             />
 
-            <NumericField
-              label="Ancho del encastre (pestaña)"
-              value={params.interlockWidthMm}
-              min={0.8}
-              max={5}
-              step={0.2}
-              slider
-              onChange={(v) => onUpdateParams({ interlockWidthMm: v })}
-            />
+            {!isSnapFit ? (
+              <>
+                <NumericField
+                  label="Ancho del encastre (pestaña)"
+                  value={params.interlockWidthMm}
+                  min={0.8}
+                  max={5}
+                  step={0.2}
+                  slider
+                  onChange={(v) => onUpdateParams({ interlockWidthMm: v })}
+                />
 
-            <NumericField
-              label="Altura del encastre"
-              value={params.interlockHeightMm}
-              min={2}
-              max={15}
-              step={0.5}
-              onChange={(v) => onUpdateParams({ interlockHeightMm: v })}
-            />
+                <NumericField
+                  label="Altura del encastre"
+                  value={params.interlockHeightMm}
+                  min={2}
+                  max={15}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ interlockHeightMm: v })}
+                />
 
-            <NumericField
-              label="Holgura del encastre"
-              value={params.interlockClearanceMm}
-              min={0.05}
-              max={0.8}
-              step={0.05}
-              onChange={(v) => onUpdateParams({ interlockClearanceMm: v })}
-            />
+                <NumericField
+                  label="Holgura del encastre"
+                  value={params.interlockClearanceMm}
+                  min={0.05}
+                  max={0.8}
+                  step={0.05}
+                  onChange={(v) => onUpdateParams({ interlockClearanceMm: v })}
+                />
 
-            <div className="flex flex-col gap-1 py-1.5 border-b border-[#232830]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Sistema de fijación</label>
-              <select
-                value={params.fasteningMode}
-                onChange={(e) => onUpdateParams({ fasteningMode: e.target.value as FasteningMode })}
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
-              >
-                <option value="radial-perimeter">Perimetral al encastre (sin obstruir acrílico)</option>
-                <option value="axial-rear">Axial posterior (desde cara trasera)</option>
-              </select>
-            </div>
+                <div className="flex flex-col gap-1 py-1.5 border-b border-[#232830]">
+                  <label className="text-[11px] font-medium text-[#b8c2d0]">Sistema de fijación</label>
+                  <select
+                    value={params.fasteningMode}
+                    onChange={(e) => onUpdateParams({ fasteningMode: e.target.value as FasteningMode })}
+                    className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+                  >
+                    <option value="radial-perimeter">Perimetral al encastre (sin obstruir acrílico)</option>
+                    <option value="axial-rear">Axial posterior (desde cara trasera)</option>
+                  </select>
+                </div>
 
-            <div className="flex flex-col gap-1 py-1.5 border-b border-[#232830]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Tornillo normalizado</label>
-              <select
-                value={params.screwStandard}
-                onChange={(e) => {
-                  const std = e.target.value as ScrewStandard;
-                  if (std === 'custom') {
-                    onUpdateParams({ screwStandard: 'custom' });
-                  } else {
-                    const p = SCREW_PRESETS[std];
-                    onUpdateParams({
-                      screwStandard: std,
-                      screwDiameterMm: p.screwDiameterMm,
-                      insertDiameterMm: params.useHeatSetInserts
-                        ? p.insertDiameterMm
-                        : p.selfTapDiameterMm,
-                      insertDepthMm: p.insertDepthMm,
-                    });
-                  }
-                }}
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
-              >
-                <option value="M2.5">M2.5 (Estándar mini)</option>
-                <option value="M3">M3 (Recomendado)</option>
-                <option value="M4">M4 (Alta resistencia)</option>
-                <option value="custom">Personalizado</option>
-              </select>
-            </div>
+                <div className="flex flex-col gap-1 py-1.5 border-b border-[#232830]">
+                  <label className="text-[11px] font-medium text-[#b8c2d0]">Tornillo normalizado</label>
+                  <select
+                    value={params.screwStandard}
+                    onChange={(e) => {
+                      const std = e.target.value as ScrewStandard;
+                      if (std === 'custom') {
+                        onUpdateParams({ screwStandard: 'custom' });
+                      } else {
+                        const p = SCREW_PRESETS[std];
+                        onUpdateParams({
+                          screwStandard: std,
+                          screwDiameterMm: p.screwDiameterMm,
+                          insertDiameterMm: params.useHeatSetInserts
+                            ? p.insertDiameterMm
+                            : p.selfTapDiameterMm,
+                          insertDepthMm: p.insertDepthMm,
+                        });
+                      }
+                    }}
+                    className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+                  >
+                    <option value="M2.5">M2.5 (Estándar mini)</option>
+                    <option value="M3">M3 (Recomendado)</option>
+                    <option value="M4">M4 (Alta resistencia)</option>
+                    <option value="custom">Personalizado</option>
+                  </select>
+                </div>
 
-            <label className="flex items-center justify-between py-1 text-[11px] text-[#c3cddb] cursor-pointer">
-              <span>Alojamiento para inserto térmico</span>
-              <input
-                type="checkbox"
-                checked={params.useHeatSetInserts}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  const preset =
-                    params.screwStandard !== 'custom' ? SCREW_PRESETS[params.screwStandard] : null;
-                  onUpdateParams({
-                    useHeatSetInserts: checked,
-                    ...(preset
-                      ? {
-                          insertDiameterMm: checked
-                            ? preset.insertDiameterMm
-                            : preset.selfTapDiameterMm,
+                <label className="flex items-center justify-between py-1 text-[11px] text-[#c3cddb] cursor-pointer">
+                  <span>Alojamiento para inserto térmico</span>
+                  <input
+                    type="checkbox"
+                    checked={params.useHeatSetInserts}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      const preset =
+                        params.screwStandard !== 'custom' ? SCREW_PRESETS[params.screwStandard] : null;
+                      onUpdateParams({
+                        useHeatSetInserts: checked,
+                        ...(preset
+                          ? {
+                              insertDiameterMm: checked
+                                ? preset.insertDiameterMm
+                                : preset.selfTapDiameterMm,
+                            }
+                          : {}),
+                      });
+                    }}
+                    className="accent-[#3b82f6]"
+                  />
+                </label>
+
+                <NumericField
+                  label="Diámetro de tornillo"
+                  value={params.screwDiameterMm}
+                  min={1.5}
+                  max={6}
+                  step={0.1}
+                  onChange={(v) => onUpdateParams({ screwDiameterMm: v, screwStandard: 'custom' })}
+                />
+
+                <NumericField
+                  label="Diámetro de alojamiento"
+                  value={params.insertDiameterMm}
+                  min={1.5}
+                  max={8}
+                  step={0.1}
+                  onChange={(v) => onUpdateParams({ insertDiameterMm: v })}
+                />
+
+                <NumericField
+                  label="Profundidad de alojamiento"
+                  value={params.insertDepthMm}
+                  min={2}
+                  max={14}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ insertDepthMm: v })}
+                />
+
+                <NumericField
+                  label="Distancia entre tornillos"
+                  value={params.screwSpacingMm}
+                  min={20}
+                  max={200}
+                  step={5}
+                  slider
+                  onChange={(v) => onUpdateParams({ screwSpacingMm: v })}
+                />
+
+                <NumericField
+                  label="Margen de seguridad a paredes"
+                  value={params.wallSafetyMarginMm}
+                  min={1.0}
+                  max={5}
+                  step={0.2}
+                  onChange={(v) => onUpdateParams({ wallSafetyMarginMm: v })}
+                />
+              </>
+            ) : (
+              <>
+                <div className="p-2 rounded bg-[#102024] border border-[#1b4048] text-[10px] text-[#9de6f5] flex flex-col gap-1">
+                  <div className="flex items-center justify-between font-semibold">
+                    <span>Pestañas Snap-Fit (0 tornillos)</span>
+                    <span className="font-mono">
+                      {generated?.snapTabs.length ?? 0}/{params.snapTabCount} uds.
+                    </span>
+                  </div>
+                  {generated && generated.snapTabs.length > 0 && (
+                    <div className="flex justify-between font-mono text-[9.5px] text-[#cbd5e1]">
+                      <span>Deformación máx. ({params.printMaterial}):</span>
+                      <span
+                        className={
+                          generated.snapTabs[0].strainPercent <= matSnap.allowableStrainPercent
+                            ? 'text-emerald-300'
+                            : generated.snapTabs[0].strainPercent <= matSnap.fractureStrainPercent
+                              ? 'text-amber-300'
+                              : 'text-rose-400'
                         }
-                      : {}),
-                  });
-                }}
-                className="accent-[#3b82f6]"
-              />
-            </label>
+                      >
+                        {generated.snapTabs[0].strainPercent.toFixed(2)}% (lím.{' '}
+                        {matSnap.allowableStrainPercent}%)
+                      </span>
+                    </div>
+                  )}
+                </div>
 
-            <NumericField
-              label="Diámetro de tornillo"
-              value={params.screwDiameterMm}
-              min={1.5}
-              max={6}
-              step={0.1}
-              onChange={(v) => onUpdateParams({ screwDiameterMm: v, screwStandard: 'custom' })}
-            />
+                <NumericField
+                  label="Cantidad de pestañas"
+                  value={params.snapTabCount}
+                  unit="uds"
+                  min={2}
+                  max={24}
+                  step={1}
+                  slider
+                  onChange={(v) => onUpdateParams({ snapTabCount: Math.round(v) })}
+                />
 
-            <NumericField
-              label="Diámetro de alojamiento"
-              value={params.insertDiameterMm}
-              min={1.5}
-              max={8}
-              step={0.1}
-              onChange={(v) => onUpdateParams({ insertDiameterMm: v })}
-            />
+                <NumericField
+                  label="Longitud de pestañas"
+                  value={params.snapTabLengthMm}
+                  min={4}
+                  max={25}
+                  step={0.5}
+                  slider
+                  onChange={(v) => onUpdateParams({ snapTabLengthMm: v })}
+                />
 
-            <NumericField
-              label="Profundidad de alojamiento"
-              value={params.insertDepthMm}
-              min={2}
-              max={14}
-              step={0.5}
-              onChange={(v) => onUpdateParams({ insertDepthMm: v })}
-            />
+                <NumericField
+                  label="Ancho de pestañas"
+                  value={params.snapTabWidthMm}
+                  min={3}
+                  max={24}
+                  step={0.5}
+                  slider
+                  onChange={(v) => onUpdateParams({ snapTabWidthMm: v })}
+                />
 
-            <NumericField
-              label="Distancia entre tornillos"
-              value={params.screwSpacingMm}
-              min={20}
-              max={200}
-              step={5}
-              slider
-              onChange={(v) => onUpdateParams({ screwSpacingMm: v })}
-            />
+                <NumericField
+                  label="Espesor de pestañas"
+                  value={params.snapTabThicknessMm}
+                  min={0.6}
+                  max={3.5}
+                  step={0.1}
+                  onChange={(v) => onUpdateParams({ snapTabThicknessMm: v })}
+                />
 
-            <NumericField
-              label="Margen de seguridad a paredes"
-              value={params.wallSafetyMarginMm}
-              min={1.0}
-              max={5}
-              step={0.2}
-              onChange={(v) => onUpdateParams({ wallSafetyMarginMm: v })}
-            />
+                <NumericField
+                  label="Altura de retención (traba)"
+                  value={params.snapRetentionHeightMm}
+                  min={0.25}
+                  max={2.5}
+                  step={0.05}
+                  onChange={(v) => onUpdateParams({ snapRetentionHeightMm: v })}
+                />
+
+                <NumericField
+                  label="Profundidad de alojamiento"
+                  value={params.snapPocketDepthMm}
+                  min={0.3}
+                  max={4.0}
+                  step={0.05}
+                  onChange={(v) => onUpdateParams({ snapPocketDepthMm: v })}
+                />
+
+                <NumericField
+                  label="Ángulo de entrada"
+                  value={params.snapEntryAngleDeg}
+                  unit="°"
+                  min={15}
+                  max={65}
+                  step={1}
+                  slider
+                  onChange={(v) => onUpdateParams({ snapEntryAngleDeg: v })}
+                />
+
+                <NumericField
+                  label="Ángulo de liberación"
+                  value={params.snapReleaseAngleDeg}
+                  unit="°"
+                  min={35}
+                  max={88}
+                  step={1}
+                  slider
+                  onChange={(v) => onUpdateParams({ snapReleaseAngleDeg: v })}
+                />
+
+                <NumericField
+                  label="Holgura de encastre"
+                  value={params.snapClearanceMm}
+                  min={0.05}
+                  max={0.8}
+                  step={0.05}
+                  onChange={(v) => onUpdateParams({ snapClearanceMm: v })}
+                />
+
+                <NumericField
+                  label="Distancia entre pestañas"
+                  value={params.snapTabSpacingMm}
+                  min={12}
+                  max={150}
+                  step={2}
+                  slider
+                  onChange={(v) => onUpdateParams({ snapTabSpacingMm: v })}
+                />
+
+                <NumericField
+                  label="Dist. mínima a esquinas"
+                  value={params.snapCornerDistanceMm}
+                  min={1}
+                  max={25}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ snapCornerDistanceMm: v })}
+                />
+              </>
+            )}
 
             <div className="flex flex-col gap-1 py-1.5 border-b border-[#232830]">
               <label className="text-[11px] font-medium text-[#b8c2d0]">Zona salida de cable</label>
@@ -708,11 +1006,24 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onChange={(e) => onUpdateParams({ printMaterial: e.target.value as PrintMaterial })}
                 className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
               >
-                <option value="PETG">PETG (Exterior / Resistencia térmica LED)</option>
-                <option value="ASA">ASA (Exterior UV)</option>
-                <option value="PLA">PLA (Interior)</option>
-                <option value="ABS">ABS</option>
+                <option value="PETG">PETG (Recomendado Snap-Fit / LED)</option>
+                <option value="ASA">ASA (Exterior UV — Recomendado)</option>
+                <option value="PLA">PLA (Interior — baja flexibilidad)</option>
+                <option value="ABS">ABS (Alta tenacidad)</option>
               </select>
+              <div
+                className={`mt-1 p-2 rounded border text-[10px] leading-snug ${
+                  matSnap.fatigueRisk === 'alto'
+                    ? 'bg-amber-950/35 border-amber-700/50 text-amber-200'
+                    : 'bg-[#121417] border-[#242933] text-[#9fb0c7]'
+                }`}
+              >
+                <div className="font-semibold mb-0.5">
+                  Flexión admisible Snap-Fit: {matSnap.allowableStrainPercent}% (rotura{' '}
+                  {matSnap.fractureStrainPercent}%)
+                </div>
+                <div>{matSnap.summary}</div>
+              </div>
             </div>
 
             <NumericField
@@ -765,6 +1076,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <ValidationPanel
                 issues={generated.validationIssues}
                 overallStatus={generated.overallStatus}
+                virtualAssembly={generated.virtualAssembly}
               />
             ) : (
               <div className="p-3 rounded bg-[#121417] border border-[#252b35] text-[11px] text-[#7c889b]">
@@ -786,8 +1098,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onClick={onExportBodyStl}
                 className="w-full py-2 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
               >
-                <span>Exportar Cuerpo (.stl)</span>
-                <Download className="w-3.5 h-3.5 text-[#60a5fa]" />
+                <span className="truncate">{exportNames.bodyStl}</span>
+                <Download className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
               </button>
 
               <button
@@ -796,8 +1108,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onClick={onExportBaseStl}
                 className="w-full py-2 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
               >
-                <span>Exportar Base Posterior (.stl)</span>
-                <Download className="w-3.5 h-3.5 text-[#60a5fa]" />
+                <span className="truncate">{exportNames.baseStl}</span>
+                <Download className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
               </button>
 
               <button
@@ -806,8 +1118,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onClick={onExportAcrylicDxf}
                 className="w-full py-2 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
               >
-                <span>Exportar Acrílico Corte (.dxf)</span>
-                <Download className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="truncate">{exportNames.acrylicDxf}</span>
+                <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               </button>
 
               <button
@@ -816,8 +1128,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onClick={onExport3mf}
                 className="w-full py-2 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
               >
-                <span>Exportar Ensamblaje (.3mf)</span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60a5fa]" />
+                <span className="truncate">{exportNames.threeMf}</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
               </button>
 
               <button
@@ -826,8 +1138,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onClick={onExportHardwareTxt}
                 className="w-full py-2 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
               >
-                <span>Hoja Tornillería & LEDs (.txt)</span>
-                <FileSpreadsheet className="w-3.5 h-3.5 text-[#94a3b8]" />
+                <span className="truncate">
+                  {isSnapFit ? 'Manual Montaje & Snap-Fit (.txt)' : 'Hoja Tornillería & LEDs (.txt)'}
+                </span>
+                <FileSpreadsheet className="w-3.5 h-3.5 text-[#94a3b8] shrink-0" />
               </button>
 
               <button

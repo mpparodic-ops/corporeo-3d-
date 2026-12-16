@@ -1,6 +1,6 @@
 import type { CrossSection, Manifold, ManifoldToplevel } from 'manifold-3d';
 import type { CorporeoParams, LedPlacement, Vec2 } from '../types/corporeo';
-import type { FastenerPlan } from './fastenerGenerator';
+import type { JointSystemPlan } from './jointSystem';
 import { safeOffset } from './offsetEngine';
 
 export interface LedDistributionResult {
@@ -71,17 +71,19 @@ function obbsOverlap(a: Obb2D, b: Obb2D, minSpacing: number): boolean {
 
 /**
  * Automatically distributes LED modules on a valid interior grid inside the back base,
- * strictly excluding walls, interlock flanges, screw bosses, and cable exit holes.
+ * strictly excluding walls, interlock flanges, screw bosses / snap-fit tabs, and cable exit holes.
  */
 export function distributeLeds(
   wasm: ManifoldToplevel,
   letterCS: CrossSection,
-  fasteners: FastenerPlan,
+  jointPlan: JointSystemPlan,
   cableExitPoint: Vec2 | null,
   params: CorporeoParams
 ): LedDistributionResult {
   const totalMargin =
-    params.wallThicknessMm + params.interlockClearanceMm + params.interlockWidthMm + params.ledWallMarginMm;
+    jointPlan.mode === 'snap-fit'
+      ? params.wallThicknessMm + params.snapClearanceMm + params.snapTabThicknessMm + params.ledWallMarginMm
+      : params.wallThicknessMm + params.interlockClearanceMm + params.interlockWidthMm + params.ledWallMarginMm;
 
   const baseInteriorCS = safeOffset(letterCS, -totalMargin, params.curveResolution, 0.02);
 
@@ -96,7 +98,7 @@ export function distributeLeds(
     };
   }
 
-  let usableCS = baseInteriorCS.subtract(fasteners.exclusionCS);
+  let usableCS = baseInteriorCS.subtract(jointPlan.exclusionCS);
   baseInteriorCS.delete();
 
   if (cableExitPoint && params.cableHoleDiameterMm > 0.5) {

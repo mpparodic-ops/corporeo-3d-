@@ -52,6 +52,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const isSnapFit = params.assemblySystem === 'snap-fit';
+
   const componentRows: Array<{
     id: ComponentId;
     label: string;
@@ -80,12 +82,35 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       meta: generated ? `${generated.acrylicAreaMm2.toFixed(0)} mm² · DXF` : 'Solo DXF',
       swatch: 'bg-[#e2e8f0]',
     },
-    {
-      id: 'tornillos',
-      label: 'Tornillería',
-      meta: generated ? `${generated.screws.length} × ${params.screwStandard}` : '0 uds.',
-      swatch: 'bg-[#94a3b8]',
-    },
+    ...(isSnapFit
+      ? [
+          {
+            id: 'pestanas' as ComponentId,
+            label: 'Pestañas Snap-Fit (Base)',
+            meta: generated ? `${generated.snapTabs.length} uds. · sin tornillos` : '0 uds.',
+            swatch: 'bg-[#22d3ee]',
+          },
+          {
+            id: 'alojamientos' as ComponentId,
+            label: 'Alojamientos (Cuerpo)',
+            meta: generated ? `${generated.snapTabs.length} cavidades` : '0 uds.',
+            swatch: 'bg-[#c084fc]',
+          },
+          {
+            id: 'retenedores' as ComponentId,
+            label: 'Retenedores Acrílico',
+            meta: generated ? `${generated.acrylicRetainers.length} clips elásticos` : '0 uds.',
+            swatch: 'bg-[#f59e0b]',
+          },
+        ]
+      : [
+          {
+            id: 'tornillos' as ComponentId,
+            label: 'Tornillería',
+            meta: generated ? `${generated.screws.length} × ${params.screwStandard}` : '0 uds.',
+            swatch: 'bg-[#94a3b8]',
+          },
+        ]),
     {
       id: 'leds',
       label: 'Módulos LED',

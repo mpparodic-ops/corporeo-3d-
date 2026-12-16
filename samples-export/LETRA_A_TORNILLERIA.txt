@@ -1,5 +1,6 @@
 CORPOREO 3D — HOJA DE FABRICACIÓN Y TORNILLERÍA
 ================================================
+Sistema seleccionado: OPCIÓN A — SISTEMA MIXTO CON TORNILLOS
 Pieza: Letra 1 (1 contraforma)
 Dimensiones 2D: 84.00 mm × 100.00 mm
 Profundidad libre interior: 27.40 mm

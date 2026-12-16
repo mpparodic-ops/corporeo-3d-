@@ -33,6 +33,9 @@ self.onmessage = async (event: MessageEvent<WorkerGenerateRequest>) => {
     collectMeshBuffers(result.baseExportMesh);
     collectMeshBuffers(result.acrylicMesh);
     collectMeshBuffers(result.screwHardwareMesh);
+    collectMeshBuffers(result.snapTabsHighlightMesh);
+    collectMeshBuffers(result.snapHousingsHighlightMesh);
+    collectMeshBuffers(result.acrylicRetainersHighlightMesh);
 
     const response: WorkerGenerateResponse = { requestId, result };
     (self as unknown as Worker).postMessage(response, transferables);

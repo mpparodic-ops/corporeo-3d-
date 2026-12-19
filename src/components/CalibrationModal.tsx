@@ -40,6 +40,9 @@ interface CalibrationModalProps {
   onProfilesChange?: (next: CombinedManufacturingProfile[]) => void;
 }
 
+const INPUT_CLS =
+  'bg-white border border-[rgba(15,23,42,0.14)] rounded-[7px] px-2.5 py-1.5 text-[12px] text-[#0F172A] outline-none focus:border-[#0B5CAD]';
+
 export const CalibrationModal: React.FC<CalibrationModalProps> = ({
   open,
   params,
@@ -73,7 +76,14 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
       setProfileName(comboDisplay);
       setErrorMsg(null);
     }
-  }, [open, params.snapClearanceMm, params.dimCompXMm, params.dimCompYMm, params.dimCompZMm, comboDisplay]);
+  }, [
+    open,
+    params.snapClearanceMm,
+    params.dimCompXMm,
+    params.dimCompYMm,
+    params.dimCompZMm,
+    comboDisplay,
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -98,7 +108,27 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, baseClearance, params.wallThicknessMm, params.acrylicThicknessMm, params.snapTabLengthMm, params.snapTabWidthMm, params.snapTabThicknessMm, params.snapRootTaperRatio, params.snapRetentionHeightMm, params.printMaterial]);
+  }, [
+    open,
+    baseClearance,
+    params.wallThicknessMm,
+    params.acrylicThicknessMm,
+    params.snapTabLengthMm,
+    params.snapTabWidthMm,
+    params.snapTabThicknessMm,
+    params.snapRootTaperRatio,
+    params.snapRetentionHeightMm,
+    params.printMaterial,
+  ]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -108,7 +138,9 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
   const handleDownloadStl = () => {
     if (!coupon) return;
     const stl = exportBinaryStl(coupon.exportMesh, 'PROBETAS_CALIBRACION');
-    const slug = `${printerSpec.shortName}_${params.printMaterial}`.replace(/\s+/g, '_').toUpperCase();
+    const slug = `${printerSpec.shortName}_${params.printMaterial}`
+      .replace(/\s+/g, '_')
+      .toUpperCase();
     downloadBlob(stl, `PROBETAS_${slug}.stl`);
   };
 
@@ -162,7 +194,8 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
     if (!selectedSlot) return;
     const winningTab = selectedTabVariant?.thicknessMm ?? params.snapTabThicknessMm;
     persistIntoActiveCombo(selectedSlot.clearanceMm, winningTab);
-    const cleanName = profileName.trim() || `${comboDisplay} ${selectedSlot.clearanceMm.toFixed(2)} mm`;
+    const cleanName =
+      profileName.trim() || `${comboDisplay} ${selectedSlot.clearanceMm.toFixed(2)} mm`;
     const next = saveManufacturingProfile({
       id: `${Date.now()}`,
       name: cleanName,
@@ -199,7 +232,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#050814]/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#0F172A]/40 backdrop-blur-[2px] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Probetas de calibración y perfil de impresión"
@@ -207,39 +240,41 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl max-h-[90vh] bg-[#121A33]/96 border border-[#38BDF8]/30 rounded-[16px] shadow-[0_24px_64px_rgba(0,0,0,0.65),0_0_32px_rgba(123,97,255,0.16)] flex flex-col overflow-hidden text-[#F8FAFC]">
-        <div className="px-4 py-3 bg-[#101319] border-b border-[#272f3d] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FlaskConical className="w-4 h-4 text-[#22d3ee]" />
+      <div className="w-full max-w-2xl max-h-[90vh] bg-white border border-[rgba(15,23,42,0.12)] rounded-[14px] shadow-[0_24px_64px_rgba(15,23,42,0.2)] flex flex-col overflow-hidden text-[#0F172A]">
+        <div className="px-5 py-3.5 bg-[#F8FAFC] border-b border-[rgba(15,23,42,0.08)] flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <FlaskConical className="w-4 h-4 text-[#0B5CAD]" />
             <div>
-              <h2 className="text-[13px] font-bold tracking-wide">
-                Kit de Probetas de Calibración FDM
+              <h2 className="text-[13.5px] font-semibold text-[#0F172A]">
+                Laboratorio de calibración FDM
               </h2>
-              <div className="text-[10px] font-mono text-[#67e8f9]">{comboDisplay}</div>
+              <div className="text-[11px] font-mono text-[#0B5CAD]">{comboDisplay}</div>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded hover:bg-[#232a37] text-[#94a3b8] hover:text-white cursor-pointer"
+            aria-label="Cerrar calibración"
+            className="w-8 h-8 rounded-[8px] hover:bg-[#EEF0F4] flex items-center justify-center text-[#64748B] hover:text-[#0F172A] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 text-[11px]">
-          <p className="text-[#94a3b8] leading-relaxed">
+        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4 text-[12px]">
+          <p className="text-[#475569] leading-relaxed">
             Genera una placa STL lista para imprimir plana en Z=0 para{' '}
-            <span className="text-white font-semibold">{comboDisplay}</span> con{' '}
-            <span className="text-[#F8FAFC] font-medium">4 ranuras escalonadas</span> (1 a 4 muescas),
+            <strong className="text-[#0F172A]">{comboDisplay}</strong> con{' '}
+            <strong className="text-[#0F172A]">4 ranuras escalonadas</strong> (1 a 4 muescas),
             lengüeta patrón,{' '}
-            <span className="text-[#F8FAFC] font-medium">3 pestañas Snap-Fit de distinto espesor</span>{' '}
-            impresas en plano XY, bloque de alojamiento con muesca de liberación y ranura de acrílico.
+            <strong className="text-[#0F172A]">3 pestañas Snap-Fit de distinto espesor</strong>{' '}
+            impresas en plano XY, bloque de alojamiento con muesca de liberación y ranura de
+            acrílico.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded bg-[#101319] border border-[#242b38]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-[10px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.09)]">
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] uppercase tracking-wider text-[#8fa1b9] font-semibold">
+              <span className="text-[11px] font-semibold text-[#475569]">
                 Holgura central a probar (mm)
               </span>
               <input
@@ -248,8 +283,10 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                 max={0.6}
                 step={0.05}
                 value={baseClearance}
-                onChange={(e) => setBaseClearance(Math.max(0.15, Math.min(0.6, Number(e.target.value) || 0.25)))}
-                className="bg-[#181d26] border border-[#2e3748] rounded px-2 py-1.5 font-mono text-[12px] text-white outline-none"
+                onChange={(e) =>
+                  setBaseClearance(Math.max(0.15, Math.min(0.6, Number(e.target.value) || 0.25)))
+                }
+                className={`${INPUT_CLS} font-mono tabular-nums`}
               />
             </label>
 
@@ -259,7 +296,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   type="button"
                   disabled={!coupon || isBuilding}
                   onClick={handleDownloadStl}
-                  className="flex-1 py-1.5 px-2.5 rounded mp-gradient-btn disabled:opacity-45 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 h-9 px-3 rounded-[8px] st-btn-accent disabled:opacity-45 font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{isBuilding ? 'Generando...' : 'PROBETAS.stl'}</span>
@@ -268,14 +305,14 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   type="button"
                   disabled={!coupon || isBuilding}
                   onClick={handleDownloadManual}
-                  className="py-1.5 px-2.5 rounded bg-[#202736] hover:bg-[#2a3346] border border-[#344056] text-[#dce4f0] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="h-9 px-3 rounded-[8px] st-btn-secondary font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5" />
-                  <span>Manual .txt</span>
+                  <span>Manual</span>
                 </button>
               </div>
               {coupon && (
-                <span className="text-[9.5px] font-mono text-[#7c8da6]">
+                <span className="text-[10.5px] font-mono text-[#64748B]">
                   {coupon.estimatedPrintNotes}
                 </span>
               )}
@@ -283,14 +320,14 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="p-2.5 rounded bg-rose-950/50 border border-rose-700/60 text-rose-200">
+            <div className="p-3 rounded-[8px] bg-[#FFF1F2] border border-[#BE123C]/25 text-[#BE123C]">
               {errorMsg}
             </div>
           )}
 
           {coupon && (
-            <div className="flex flex-col gap-2">
-              <span className="text-[10px] uppercase tracking-wider text-[#7DD3FC] font-semibold">
+            <div className="flex flex-col gap-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                 Seleccionar ranura ganadora tras el ensayo físico
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -301,20 +338,22 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                       key={slot.index}
                       type="button"
                       onClick={() => setSelectedSlotIdx(idx)}
-                      className={`p-2 rounded border text-left transition-colors cursor-pointer ${
+                      className={`p-2.5 rounded-[9px] border text-left transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#122d36] border-[#22d3ee] text-white'
-                          : 'bg-[#101319] border-[#262e3c] text-[#a5b3c7] hover:border-[#3c485e]'
+                          ? 'bg-[#EFF6FF] border-[#0B5CAD] text-[#0F172A]'
+                          : 'bg-white border-[rgba(15,23,42,0.1)] text-[#475569] hover:border-[rgba(15,23,42,0.24)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono text-[#67e8f9]">
-                        <span>{slot.notches} muesca{slot.notches > 1 ? 's' : ''}</span>
-                        {active && <CheckCircle2 className="w-3 h-3 text-[#22d3ee]" />}
+                      <div className="flex items-center justify-between text-[10.5px] font-mono text-[#0B5CAD]">
+                        <span>
+                          {slot.notches} muesca{slot.notches > 1 ? 's' : ''}
+                        </span>
+                        {active && <CheckCircle2 className="w-3.5 h-3.5" />}
                       </div>
-                      <div className="text-[13px] font-mono font-bold mt-0.5">
+                      <div className="text-[14px] font-mono font-semibold tabular-nums mt-0.5 text-[#0F172A]">
                         {slot.clearanceMm.toFixed(2)} mm
                       </div>
-                      <div className="text-[9px] text-[#7c8da6]">
+                      <div className="text-[10.5px] text-[#64748B]">
                         Ranura {slot.slotWidthMm.toFixed(2)} mm
                       </div>
                     </button>
@@ -322,8 +361,8 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                 })}
               </div>
 
-              <span className="text-[10px] uppercase tracking-wider text-[#6ee7b7] font-semibold mt-1">
-                Espesor ganador de pestaña Snap-Fit (3 variantes en placa)
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] mt-1">
+                Espesor ganador de pestaña Snap-Fit
               </span>
               <div className="grid grid-cols-3 gap-2">
                 {coupon.tabVariants.map((variant, idx) => {
@@ -333,27 +372,27 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                       key={variant.index}
                       type="button"
                       onClick={() => setSelectedTabIdx(idx)}
-                      className={`p-2 rounded border text-left transition-colors cursor-pointer ${
+                      className={`p-2.5 rounded-[9px] border text-left transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#112c24] border-emerald-400 text-white'
-                          : 'bg-[#101319] border-[#262e3c] text-[#a5b3c7] hover:border-[#3c485e]'
+                          ? 'bg-[#F0FDFA] border-[#0F766E] text-[#0F172A]'
+                          : 'bg-white border-[rgba(15,23,42,0.1)] text-[#475569] hover:border-[rgba(15,23,42,0.24)]'
                       }`}
                     >
-                      <div className="text-[10px] font-mono text-emerald-300">
+                      <div className="text-[10.5px] font-mono text-[#0F766E]">
                         {variant.index} muesca{variant.index > 1 ? 's' : ''}
                       </div>
-                      <div className="text-[12.5px] font-mono font-bold mt-0.5">
+                      <div className="text-[13.5px] font-mono font-semibold tabular-nums mt-0.5 text-[#0F172A]">
                         {variant.thicknessMm.toFixed(2)} mm
                       </div>
-                      <div className="text-[9px] text-[#8fa3b8] truncate">{variant.fitHint}</div>
+                      <div className="text-[10.5px] text-[#64748B] truncate">{variant.fitHint}</div>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="grid grid-cols-3 gap-2 p-2 rounded bg-[#101319] border border-[#242b38]">
-                <label className="flex flex-col gap-0.5">
-                  <span className="text-[9.5px] text-[#7dd3fc] font-semibold">Comp. X (mm)</span>
+              <div className="grid grid-cols-3 gap-2.5 p-3 rounded-[9px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.09)]">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10.5px] font-medium text-[#475569]">Comp. X (mm)</span>
                   <input
                     type="number"
                     step={0.05}
@@ -361,11 +400,11 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                     max={2}
                     value={compX}
                     onChange={(e) => setCompX(Number(e.target.value) || 0)}
-                    className="bg-[#181d26] border border-[#2e3748] rounded px-2 py-1 font-mono text-[11px] text-white outline-none"
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </label>
-                <label className="flex flex-col gap-0.5">
-                  <span className="text-[9.5px] text-[#7dd3fc] font-semibold">Comp. Y (mm)</span>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10.5px] font-medium text-[#475569]">Comp. Y (mm)</span>
                   <input
                     type="number"
                     step={0.05}
@@ -373,11 +412,11 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                     max={2}
                     value={compY}
                     onChange={(e) => setCompY(Number(e.target.value) || 0)}
-                    className="bg-[#181d26] border border-[#2e3748] rounded px-2 py-1 font-mono text-[11px] text-white outline-none"
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </label>
-                <label className="flex flex-col gap-0.5">
-                  <span className="text-[9.5px] text-[#7dd3fc] font-semibold">Comp. Z (mm)</span>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[10.5px] font-medium text-[#475569]">Comp. Z (mm)</span>
                   <input
                     type="number"
                     step={0.05}
@@ -385,7 +424,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                     max={1}
                     value={compZ}
                     onChange={(e) => setCompZ(Number(e.target.value) || 0)}
-                    className="bg-[#181d26] border border-[#2e3748] rounded px-2 py-1 font-mono text-[11px] text-white outline-none"
+                    className={`${INPUT_CLS} font-mono tabular-nums`}
                   />
                 </label>
               </div>
@@ -395,21 +434,21 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   type="text"
                   value={profileName}
                   onChange={(e) => setProfileName(e.target.value)}
-                  placeholder="Nombre del perfil (ej. PETG Prusa 0.4)"
-                  className="bg-[#101319] border border-[#2c3444] rounded px-2 py-1.5 text-[11px] text-white outline-none"
+                  placeholder="Nombre del perfil"
+                  className={INPUT_CLS}
                 />
                 <input
                   type="text"
                   value={profileNotes}
                   onChange={(e) => setProfileNotes(e.target.value)}
-                  placeholder="Notas (marca filamento, temp, etc.)"
-                  className="bg-[#101319] border border-[#2c3444] rounded px-2 py-1.5 text-[11px] text-white outline-none"
+                  placeholder="Notas (marca filamento, temp.)"
+                  className={INPUT_CLS}
                 />
                 <div className="flex gap-1.5">
                   <button
                     type="button"
                     onClick={handleSaveProfile}
-                    className="flex-1 py-1.5 px-2 rounded bg-[#1d2838] hover:bg-[#27354b] border border-[#364761] text-[#7DD3FC] font-medium flex items-center justify-center gap-1 cursor-pointer"
+                    className="flex-1 h-9 px-2.5 rounded-[8px] st-btn-secondary font-medium flex items-center justify-center gap-1 cursor-pointer"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Guardar</span>
@@ -417,7 +456,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                   <button
                     type="button"
                     onClick={handleApplySelected}
-                    className="flex-1 py-1.5 px-2 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-semibold cursor-pointer"
+                    className="flex-1 h-9 px-2.5 rounded-[8px] bg-[#0F766E] hover:bg-[#0D625B] text-white font-semibold cursor-pointer"
                   >
                     Aplicar
                   </button>
@@ -428,18 +467,20 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
 
           {profiles.length > 0 && (
             <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] uppercase tracking-wider text-[#8fa1b9] font-semibold">
-                Perfiles de fabricación guardados ({profiles.length})
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Perfiles guardados ({profiles.length})
               </span>
-              <div className="flex flex-col gap-1 max-h-32 overflow-y-auto">
+              <div className="flex flex-col gap-1.5 max-h-32 overflow-y-auto">
                 {profiles.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[#101319] border border-[rgba(148,163,184,0.15)]"
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.09)]"
                   >
                     <div className="min-w-0">
-                      <div className="font-semibold text-[#F8FAFC] truncate">{p.name}</div>
-                      <div className="text-[9.5px] font-mono text-[#7f91aa]">
+                      <div className="font-semibold text-[#0F172A] truncate text-[12px]">
+                        {p.name}
+                      </div>
+                      <div className="text-[10.5px] font-mono text-[#64748B]">
                         {p.material} · snap/guía {p.snapClearanceMm.toFixed(2)} mm · acrílico{' '}
                         {p.acrylicLateralClearanceMm.toFixed(2)} mm
                         {p.notes ? ` · ${p.notes}` : ''}
@@ -449,14 +490,14 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleLoadProfile(p)}
-                        className="px-2 py-1 rounded bg-[#212b3d] hover:bg-[#2c3950] text-[#7DD3FC] text-[10px] font-medium cursor-pointer"
+                        className="px-2.5 py-1 rounded-[6px] bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#0B5CAD] text-[11px] font-medium cursor-pointer"
                       >
                         Usar
                       </button>
                       <button
                         type="button"
                         onClick={() => setProfiles(deleteManufacturingProfile(p.id))}
-                        className="p-1 rounded hover:bg-rose-950/50 text-[#7c8da6] hover:text-rose-400 cursor-pointer"
+                        className="p-1 rounded hover:bg-[#FFF1F2] text-[#94A3B8] hover:text-[#BE123C] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -467,12 +508,12 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
             </div>
           )}
 
-          <div className="p-3 rounded bg-[#101319] border border-[rgba(148,163,184,0.15)] flex flex-col gap-1">
-            <span className="text-[10px] uppercase tracking-wider text-amber-300 font-semibold">
+          <div className="p-3.5 rounded-[10px] bg-[#FFFBEB] border border-[#B45309]/25 flex flex-col gap-1">
+            <span className="text-[11px] font-semibold text-[#B45309]">
               Protocolo físico recomendado (7 pasos)
             </span>
             {PHYSICAL_TEST_PROTOCOL.map((step, i) => (
-              <div key={i} className="text-[10px] text-[#9fb0c7] leading-snug">
+              <div key={i} className="text-[11px] text-[#78350F] leading-snug">
                 {step}
               </div>
             ))}

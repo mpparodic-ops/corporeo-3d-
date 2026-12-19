@@ -4,7 +4,6 @@ import {
   Eye,
   EyeOff,
   FileCode2,
-  Layers,
   RefreshCw,
   Trash2,
   Upload,
@@ -66,23 +65,23 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       id: 'cuerpo',
       label: 'Cuerpo perimetral',
       meta: generated?.bodyMesh
-        ? `${(generated.bodyMesh.volumeMm3 / 1000).toFixed(1)} cm³ · STL`
+        ? `${(generated.bodyMesh.volumeMm3 / 1000).toFixed(1)} cm³`
         : 'Sin generar',
-      swatch: 'bg-[#64748b]',
+      swatch: 'bg-[#475569]',
     },
     {
       id: 'base',
       label: 'Base posterior',
       meta: generated?.baseMesh
-        ? `${(generated.baseMesh.volumeMm3 / 1000).toFixed(1)} cm³ · STL`
+        ? `${(generated.baseMesh.volumeMm3 / 1000).toFixed(1)} cm³`
         : 'Sin generar',
-      swatch: 'bg-[#3b82f6]',
+      swatch: 'bg-[#0B5CAD]',
     },
     {
       id: 'acrilico',
-      label: 'Acrílico frontal (Ref.)',
-      meta: generated ? `${generated.acrylicAreaMm2.toFixed(0)} mm² · DXF` : 'Solo DXF',
-      swatch: 'bg-[#e2e8f0]',
+      label: 'Acrílico frontal',
+      meta: generated ? `${generated.acrylicAreaMm2.toFixed(0)} mm²` : 'Referencia DXF',
+      swatch: 'bg-[#CBD5E1] ring-1 ring-slate-400',
     },
     ...(generated?.retainerMesh && generated.retainerPartName
       ? [
@@ -90,10 +89,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             id: 'retenedor' as ComponentId,
             label:
               generated.retainerPartName === 'RETENEDOR'
-                ? 'Aro Retenedor (XY)'
-                : 'Retenedores Aux. (XY)',
-            meta: `${(generated.retainerMesh.volumeMm3 / 1000).toFixed(1)} cm³ · STL`,
-            swatch: 'bg-[#10b981]',
+                ? 'Aro retenedor XY'
+                : 'Retenedores aux. XY',
+            meta: `${(generated.retainerMesh.volumeMm3 / 1000).toFixed(1)} cm³`,
+            swatch: 'bg-[#0F766E]',
           },
         ]
       : []),
@@ -101,37 +100,37 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       ? [
           {
             id: 'pestanas' as ComponentId,
-            label: 'Pestañas Snap-Fit (Base)',
-            meta: generated ? `${generated.snapTabs.length} uds. ahusadas` : '0 uds.',
-            swatch: 'bg-[#22d3ee]',
+            label: 'Pestañas Snap-Fit',
+            meta: generated ? `${generated.snapTabs.length} uds.` : '0 uds.',
+            swatch: 'bg-[#0284C7]',
           },
           {
             id: 'alojamientos' as ComponentId,
-            label: 'Alojamientos (Cuerpo)',
+            label: 'Alojamientos en cuerpo',
             meta: generated ? `${generated.snapTabs.length} cavidades` : '0 uds.',
-            swatch: 'bg-[#c084fc]',
+            swatch: 'bg-[#7C3AED]',
           },
           ...(generated && generated.acrylicRetainers.length > 0 && !generated.retainerMesh
             ? [
                 {
                   id: 'retenedores' as ComponentId,
-                  label: 'Retenedores Acrílico',
-                  meta: `${generated.acrylicRetainers.length} clips integrados`,
-                  swatch: 'bg-[#f59e0b]',
+                  label: 'Retenedores acrílico',
+                  meta: `${generated.acrylicRetainers.length} clips`,
+                  swatch: 'bg-[#D97706]',
                 },
               ]
             : []),
           {
             id: 'guiado' as ComponentId,
             label: 'Guiado escalonado',
-            meta: params.guideEnabled ? `prof. ${params.guideDepthMm.toFixed(1)} mm` : 'Desactivado',
-            swatch: 'bg-[#38bdf8]',
+            meta: params.guideEnabled ? `${params.guideDepthMm.toFixed(1)} mm` : 'Inactivo',
+            swatch: 'bg-[#0EA5E9]',
           },
           {
             id: 'liberacion' as ComponentId,
-            label: 'Puntos liberación',
+            label: 'Puntos de liberación',
             meta: generated ? `${generated.releasePoints.length} accesos` : '0 uds.',
-            swatch: 'bg-[#fb7185]',
+            swatch: 'bg-[#E11D48]',
           },
         ]
       : []),
@@ -141,7 +140,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             id: 'tornillos' as ComponentId,
             label: params.assemblySystem === 'hybrid' ? 'Tornillos seguridad' : 'Tornillería',
             meta: generated ? `${generated.screws.length} × ${params.screwStandard}` : '0 uds.',
-            swatch: 'bg-[#94a3b8]',
+            swatch: 'bg-[#64748B]',
           },
         ]
       : []),
@@ -149,12 +148,12 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       ? [
           {
             id: 'sellado' as ComponentId,
-            label: 'Sellado / Drenaje',
+            label: 'Sellado y drenaje',
             meta:
               params.environmentMode === 'exterior-rain'
-                ? `${params.drainageSlotCount} dren. · no IP65`
+                ? `${params.drainageSlotCount} drenajes`
                 : params.gasketType,
-            swatch: 'bg-[#14b8a6]',
+            swatch: 'bg-[#0D9488]',
           },
         ]
       : []),
@@ -162,33 +161,33 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       id: 'leds',
       label: 'Módulos LED',
       meta: generated
-        ? `${generated.leds.length} uds. · ${generated.ledTotalPowerW.toFixed(2)} W`
+        ? `${generated.leds.length} uds. · ${generated.ledTotalPowerW.toFixed(1)} W`
         : '0 uds.',
-      swatch: 'bg-[#facc15]',
+      swatch: 'bg-[#EAB308]',
     },
   ];
 
   return (
-    <aside className="w-full lg:w-72 bg-[#121A33]/92 mp-pixel-edge border-r border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
-      <div className="px-3 py-2.5 border-b border-[rgba(148,163,184,0.18)] flex items-center justify-between">
-        <span className="text-[11px] font-semibold tracking-wider uppercase text-[#94a3b8]">
-          Proyecto y Componentes
-        </span>
+    <aside className="w-full lg:w-[264px] bg-white border-r border-[rgba(15,23,42,0.09)] flex flex-col shrink-0 overflow-hidden select-none">
+      <div className="px-4 py-3 border-b border-[rgba(15,23,42,0.08)] flex items-center justify-between">
+        <span className="text-[12px] font-semibold text-[#0F172A]">Estructura</span>
         {dxfResult && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              title="Volver a importar archivo DXF"
-              className="p-1 rounded hover:bg-[#232832] text-[#94a3b8] hover:text-[#F8FAFC] cursor-pointer"
+              title="Reemplazar archivo DXF"
+              aria-label="Reemplazar archivo DXF"
+              className="p-1.5 rounded-[6px] hover:bg-[#F4F5F7] text-[#64748B] hover:text-[#0F172A] cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={onDeleteProject}
-              title="Eliminar proyecto actual"
-              className="p-1 rounded hover:bg-rose-950/50 text-[#94a3b8] hover:text-rose-400 cursor-pointer"
+              title="Quitar diseño actual"
+              aria-label="Quitar diseño actual"
+              className="p-1.5 rounded-[6px] hover:bg-[#FFF1F2] text-[#64748B] hover:text-[#BE123C] cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -208,58 +207,58 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         }}
       />
 
-      <div className="p-3 border-b border-[rgba(148,163,184,0.18)]">
+      <div className="px-4 py-3 border-b border-[rgba(15,23,42,0.08)] space-y-2.5">
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full py-2 px-3 rounded mp-gradient-btn text-white text-[12px] font-semibold tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full h-9 rounded-[8px] st-btn-accent text-[12.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Upload className="w-4 h-4" />
-          <span>IMPORTAR DXF</span>
+          <Upload className="w-3.5 h-3.5" />
+          <span>Importar DXF</span>
         </button>
 
         {dxfResult && (
-          <div className="mt-2.5 p-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)] flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#F8FAFC] font-medium truncate">
-              <FileCode2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
+          <div className="space-y-1.5 pt-1 text-[11.5px]">
+            <div className="flex items-center gap-1.5 text-[#0F172A] font-medium truncate">
+              <FileCode2 className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
               <span className="truncate" title={dxfResult.fileName}>
                 {dxfResult.fileName}
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-[10px] text-[#8b96a8]">
-              <span>Unidades DXF:</span>
+            <div className="flex items-center justify-between gap-2 text-[#64748B]">
+              <span>Unidades</span>
               <select
                 value={params.unitOverride}
                 onChange={(e) => onUnitChange(e.target.value as DxfUnitCode)}
-                className="bg-[#1b1f26] border border-[#2d333f] rounded px-1.5 py-0.5 text-[10px] text-[#dbe4f0] outline-none cursor-pointer"
+                className="bg-[#F8FAFC] border border-[rgba(15,23,42,0.14)] rounded-[6px] px-1.5 py-0.5 text-[11px] text-[#0F172A] outline-none cursor-pointer"
               >
                 {(Object.keys(UNIT_LABELS) as DxfUnitCode[]).map((u) => (
                   <option key={u} value={u}>
                     {u === 'unknown' ? 'Sin definir (mm)' : u}
-                    {dxfResult.detectedUnit === u ? ' (detectada)' : ''}
+                    {dxfResult.detectedUnit === u ? ' (auto)' : ''}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] font-mono text-[#94A3B8]">
-              <span>Dibujo:</span>
-              <span>
-                {dxfResult.overallBBox.width.toFixed(1)} × {dxfResult.overallBBox.height.toFixed(1)} mm
+            <div className="flex items-center justify-between text-[#64748B]">
+              <span>Contorno</span>
+              <span className="font-mono tabular-nums text-[#334155]">
+                {dxfResult.overallBBox.width.toFixed(0)} × {dxfResult.overallBBox.height.toFixed(0)} mm
               </span>
             </div>
 
             {dxfResult.openChains.length > 0 && (
-              <div className="mt-1 p-1.5 rounded bg-amber-950/35 border border-amber-700/50 text-amber-200 text-[10px] flex flex-col gap-1">
-                <div className="flex items-center gap-1 font-medium">
-                  <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
+              <div className="mt-1 p-2 rounded-[7px] bg-[#FFFBEB] border border-[#FCD34D] text-[#92400E] text-[11px] space-y-1">
+                <div className="flex items-center gap-1.5 font-medium">
+                  <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
                   <span>{dxfResult.openChains.length} contorno(s) abierto(s)</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onRepairSmallGaps(0.5)}
-                  className="text-left underline text-amber-300 hover:text-amber-100 cursor-pointer"
+                  className="text-left underline font-medium hover:text-[#78350F] cursor-pointer"
                 >
                   Cerrar brechas ≤ 0.5 mm
                 </button>
@@ -269,25 +268,24 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         )}
       </div>
 
-      {/* Letras detectadas */}
-      <div className="flex-1 overflow-y-auto flex flex-col divide-y divide-[#232830]">
-        <div className="p-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8490a3]">
-              Letras detectadas ({dxfResult?.letters.length ?? 0})
-            </span>
+      {/* Hierarchical Tree: Letters & Components */}
+      <div className="flex-1 overflow-y-auto divide-y divide-[rgba(15,23,42,0.08)]">
+        <div className="px-3 py-3 space-y-1.5">
+          <div className="px-1 flex items-center justify-between text-[11px] font-semibold text-[#64748B]">
+            <span>Letras y trazos</span>
+            <span className="font-mono tabular-nums">{dxfResult?.letters.length ?? 0}</span>
           </div>
 
           {!dxfResult ? (
-            <p className="text-[11px] text-[#6a7688] leading-relaxed">
-              Importa un archivo DXF 2D (CorelDRAW / AutoCAD) o selecciona un DXF de prueba arriba.
+            <p className="px-1 text-[11.5px] text-[#64748B] leading-relaxed">
+              Cargá un DXF 2D o elegí una muestra desde «Proyecto».
             </p>
           ) : dxfResult.letters.length === 0 ? (
-            <p className="text-[11px] text-rose-400 leading-relaxed">
-              No se detectaron contornos cerrados válidos. Revisa las advertencias en el visor 2D.
+            <p className="px-1 text-[11.5px] text-[#BE123C] leading-relaxed">
+              No se detectaron contornos cerrados válidos.
             </p>
           ) : (
-            <div className="flex flex-col gap-1">
+            <div className="space-y-0.5">
               {dxfResult.letters.map((letter) => {
                 const active = letter.id === selectedLetterId;
                 return (
@@ -295,18 +293,16 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     key={letter.id}
                     type="button"
                     onClick={() => onSelectLetter(letter.id)}
-                    className={`w-full text-left px-2.5 py-1.5 rounded border text-[11px] transition-colors cursor-pointer ${
+                    className={`w-full text-left px-2.5 py-2 rounded-[7px] text-[12px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#7B61FF]/20 border-[#38BDF8]/70 text-[#F8FAFC]'
-                        : 'bg-[#0B1020]/70 border-[rgba(148,163,184,0.16)] text-[#a7b2c2] hover:border-[#37404f]'
+                        ? 'bg-[#EEF4FB] text-[#0B5CAD] font-semibold'
+                        : 'text-[#334155] hover:bg-[#F4F5F7]'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-medium truncate">{letter.name}</span>
-                      <span className="text-[10px] font-mono text-[#7c8aa0] shrink-0">
-                        {letter.bbox.width.toFixed(0)}×{letter.bbox.height.toFixed(0)}
-                      </span>
-                    </div>
+                    <span className="truncate">{letter.name}</span>
+                    <span className="text-[10.5px] font-mono tabular-nums text-[#64748B] shrink-0">
+                      {letter.bbox.width.toFixed(0)}×{letter.bbox.height.toFixed(0)}
+                    </span>
                   </button>
                 );
               })}
@@ -314,16 +310,12 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           )}
         </div>
 
-        {/* Componentes generados */}
-        <div className="p-3">
-          <div className="flex items-center gap-1.5 mb-2">
-            <Layers className="w-3.5 h-3.5 text-[#38BDF8]" />
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8490a3]">
-              Componentes del conjunto
-            </span>
+        <div className="px-3 py-3 space-y-1.5">
+          <div className="px-1 text-[11px] font-semibold text-[#64748B]">
+            Componentes
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="space-y-0.5">
             {componentRows.map((comp) => {
               const isVisible = visibility[comp.id];
               const isSelected = selectedComponent === comp.id;
@@ -331,21 +323,27 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
               return (
                 <div
                   key={comp.id}
-                  className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded border text-[11px] transition-colors ${
-                    isSelected
-                      ? 'bg-[#7B61FF]/16 border-[#38BDF8]/70/60'
-                      : 'bg-[#0B1020]/60 border-[rgba(148,163,184,0.16)] hover:border-[#343c4a]'
+                  className={`flex items-center justify-between gap-1 px-2 py-1.5 rounded-[7px] transition-colors ${
+                    isSelected ? 'bg-[#EEF4FB]' : 'hover:bg-[#F4F5F7]'
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => onSelectComponent(isSelected ? null : comp.id)}
-                    className="flex items-center gap-2 text-left flex-1 min-w-0 cursor-pointer"
+                    className="flex items-center gap-2.5 text-left flex-1 min-w-0 cursor-pointer"
                   >
-                    <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${comp.swatch}`} />
+                    <span className={`w-2.5 h-2.5 rounded-[2px] shrink-0 ${comp.swatch}`} />
                     <div className="flex flex-col min-w-0">
-                      <span className="text-[#dce4ef] font-medium truncate">{comp.label}</span>
-                      <span className="text-[10px] font-mono text-[#768295] truncate">{comp.meta}</span>
+                      <span
+                        className={`text-[12px] truncate ${
+                          isSelected ? 'text-[#0B5CAD] font-semibold' : 'text-[#1E293B] font-medium'
+                        }`}
+                      >
+                        {comp.label}
+                      </span>
+                      <span className="text-[10.5px] font-mono tabular-nums text-[#64748B] truncate">
+                        {comp.meta}
+                      </span>
                     </div>
                   </button>
 
@@ -353,9 +351,14 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     type="button"
                     onClick={() => onToggleVisibility(comp.id)}
                     title={isVisible ? 'Ocultar componente' : 'Mostrar componente'}
-                    className="p-1 rounded hover:bg-[#232832] text-[#8d99ab] hover:text-[#F8FAFC] cursor-pointer"
+                    aria-label={isVisible ? `Ocultar ${comp.label}` : `Mostrar ${comp.label}`}
+                    className="p-1.5 rounded-[6px] hover:bg-black/5 text-[#64748B] hover:text-[#0F172A] cursor-pointer shrink-0"
                   >
-                    {isVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 opacity-45" />}
+                    {isVisible ? (
+                      <Eye className="w-3.5 h-3.5" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5 opacity-45" />
+                    )}
                   </button>
                 </div>
               );

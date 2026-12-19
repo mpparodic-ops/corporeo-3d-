@@ -91,6 +91,7 @@ export function buildWorkflowSuggestions(
           bedDepthMm: 320,
           maxPrintHeightMm: 385,
         },
+        targetMode: 'manufacturing',
       });
     }
   }
@@ -126,9 +127,9 @@ export function buildWorkflowSuggestions(
   if (generated && generated.bodyMesh && generated.bodyMesh.triangleCount > 0) {
     suggestions.push({
       id: 'open-studio-presentation',
-      title: 'Revisar montaje y render PBR de la letra',
-      reason: `La letra ${generated.letterName} tiene sólidos válidos (${generated.leds.length} LED(s)). Podés inspeccionar la secuencia de armado paso a paso y exportar video o renders 4K.`,
-      actionLabel: 'Abrir Estudio',
+      title: 'Revisar render PBR y secuencia de montaje',
+      reason: `La letra ${generated.letterName} tiene sólidos válidos (${generated.leds.length} LED(s)). Podés presentar el producto terminado o revisar el armado paso a paso.`,
+      actionLabel: 'Abrir Presentación',
       severity: 'tip',
       sourceRule: 'regla-modelo-listo',
       targetMode: 'studio',

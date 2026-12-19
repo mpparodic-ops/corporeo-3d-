@@ -1,10 +1,14 @@
+export type UiTheme = 'light' | 'dark';
+
 export interface UiPreferences {
+  theme: UiTheme;
   highContrast: boolean;
   reducedMotion: boolean;
   showContextualHints: boolean;
 }
 
 export const DEFAULT_UI_PREFERENCES: UiPreferences = {
+  theme: 'light',
   highContrast: false,
   reducedMotion: false,
   showContextualHints: true,
@@ -18,6 +22,7 @@ export function loadUiPreferences(): UiPreferences {
     if (!raw) return DEFAULT_UI_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<UiPreferences>;
     return {
+      theme: parsed.theme === 'dark' ? 'dark' : 'light',
       highContrast: Boolean(parsed.highContrast),
       reducedMotion: Boolean(parsed.reducedMotion),
       showContextualHints:

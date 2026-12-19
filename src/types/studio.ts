@@ -1,6 +1,12 @@
 import type { Vec3 } from './corporeo';
 
-export type WorkspaceMode = 'bento' | 'cad' | 'studio';
+export type WorkspaceMode =
+  | 'bento'
+  | 'cad'
+  | 'commercial'
+  | 'assembly'
+  | 'studio'
+  | 'manufacturing';
 export type StudioSubTab = 'animacion' | 'foto';
 
 export type AssemblyStageId =

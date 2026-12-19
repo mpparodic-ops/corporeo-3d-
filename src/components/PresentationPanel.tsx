@@ -51,6 +51,8 @@ import { StudioViewport, type StudioViewportHandle } from './StudioViewport';
 interface PresentationPanelProps {
   generated: GeneratedLetterResult | null;
   params: CorporeoParams;
+  /** Dedicated workspace mode: hides redundant sub-tab switcher when supplied by HeaderBar */
+  mode?: 'assembly' | 'presentation';
 }
 
 const CAMERA_PRESETS: Array<{ id: StudioCameraPreset; label: string }> = [
@@ -58,7 +60,7 @@ const CAMERA_PRESETS: Array<{ id: StudioCameraPreset; label: string }> = [
   { id: 'front', label: 'Frontal' },
   { id: 'side', label: 'Lateral' },
   { id: 'top', label: 'Superior' },
-  { id: 'isometric', label: 'Isométrica' },
+  { id: 'isometric', label: 'Iso' },
   { id: 'detail', label: 'Detalle' },
 ];
 
@@ -91,10 +93,22 @@ const SCENARIO_OPTIONS: Array<{ id: StudioScenario; label: string; desc: string 
 
 const SPEED_OPTIONS = [0.5, 1, 1.5, 2];
 
-export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated, params }) => {
+const SELECT_CLS =
+  'w-full h-8 px-2 rounded-[7px] bg-white border border-[rgba(15,23,42,0.14)] text-[11.5px] text-[#0F172A] outline-none focus:border-[#0B5CAD]';
+
+const CARD_CLS =
+  'rounded-[10px] border border-[rgba(15,23,42,0.09)] bg-[#F8FAFC] p-3 space-y-2';
+
+export const PresentationPanel: React.FC<PresentationPanelProps> = ({
+  generated,
+  params,
+  mode,
+}) => {
   const viewportRef = useRef<StudioViewportHandle | null>(null);
 
-  const [subTab, setSubTab] = useState<StudioSubTab>('animacion');
+  const [subTab, setSubTab] = useState<StudioSubTab>(
+    mode === 'presentation' ? 'foto' : 'animacion'
+  );
   const [settings, setSettings] = useState<StudioRenderSettings>(DEFAULT_STUDIO_SETTINGS);
   const [animExport, setAnimExport] = useState<AnimationExportSettings>(
     DEFAULT_ANIMATION_EXPORT_SETTINGS
@@ -125,20 +139,28 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
   const [savedViews, setSavedViews] = useState<SavedStudioView[]>(() => loadSavedStudioViews());
   const [viewNameInput, setViewNameInput] = useState('');
 
-  // Derive adaptive sequence plan directly from single source of truth `generated`
+  // Sync dedicated workspace mode
+  useEffect(() => {
+    if (mode === 'assembly') {
+      setSubTab('animacion');
+    } else if (mode === 'presentation') {
+      setSubTab('foto');
+      setIsPlaying(false);
+      setExploded(false);
+    }
+  }, [mode]);
+
   const plan = useMemo(
     () => (generated ? buildAssemblySequencePlan(generated, params) : null),
     [generated, params]
   );
 
-  // Clamp progress when letter/stages change
   useEffect(() => {
     setIsPlaying(false);
     setProgress(0);
     setExportNotice(null);
   }, [generated?.letterId]);
 
-  // Real playback loop (requestAnimationFrame)
   useEffect(() => {
     if (!isPlaying || !plan || subTab !== 'animacion' || exploded) return;
     let rafId = 0;
@@ -315,9 +337,9 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
   const currentStage = plan?.stages[activeStageIndex] ?? null;
 
   return (
-    <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden bg-[#0B1020]">
-      {/* Main Studio Area: Viewport + Floating Timeline Bar in Animation Mode */}
-      <div className="flex-1 flex flex-col min-w-0 relative">
+    <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden bg-[#F4F5F7] text-[#0F172A]">
+      {/* Main Studio Stage: dark high-contrast viewport + clean light player bar */}
+      <div className="flex-1 flex flex-col min-w-0 relative bg-[#14181F]">
         <StudioViewport
           ref={viewportRef}
           generated={generated}
@@ -331,9 +353,9 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
           onFrameState={setFrameState}
         />
 
-        {/* Quick Camera Pills overlaid top-right */}
+        {/* Quick camera presets overlaid top-right */}
         {generated && (
-          <div className="absolute top-3 right-3 flex items-center gap-1 mp-surface-glass border border-[rgba(148,163,184,0.2)] rounded-[10px] p-1 shadow-lg">
+          <div className="absolute top-3 right-3 flex items-center gap-0.5 bg-white/95 backdrop-blur-sm border border-[rgba(15,23,42,0.12)] rounded-[8px] p-0.5 shadow-[0_8px_24px_rgba(0,0,0,0.22)]">
             {CAMERA_PRESETS.map((cp) => (
               <button
                 key={cp.id}
@@ -342,10 +364,10 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                   setSettings((prev) => ({ ...prev, cameraPreset: cp.id }));
                   viewportRef.current?.setCameraPreset(cp.id);
                 }}
-                className={`px-2.5 py-1 rounded-[7px] text-[10px] font-semibold cursor-pointer transition-all ${
+                className={`px-2 py-1 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   settings.cameraPreset === cp.id
-                    ? 'mp-gradient-active'
-                    : 'text-[#CBD5E1] hover:bg-[#7B61FF]/20 hover:text-white'
+                    ? 'bg-[#0F172A] text-white'
+                    : 'text-[#475569] hover:bg-[#F4F5F7] hover:text-[#0F172A]'
                 }`}
               >
                 {cp.label}
@@ -354,14 +376,14 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
           </div>
         )}
 
-        {/* Bottom Interactive Animation Player Bar */}
+        {/* Bottom Assembly Sequence Player Bar */}
         {subTab === 'animacion' && generated && plan && (
-          <div className="mp-surface-glass border-t border-[rgba(148,163,184,0.18)] px-3.5 py-2.5 flex flex-col gap-2 shrink-0">
-            <div className="flex items-center gap-2">
+          <div className="bg-white border-t border-[rgba(15,23,42,0.09)] px-4 py-3 flex flex-col gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleTogglePlay}
-                className="h-7 px-3 rounded-[9px] mp-gradient-btn text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-3.5 rounded-[8px] st-btn-primary text-[12px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title={isPlaying ? 'Pausar' : 'Reproducir'}
               >
                 {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -370,7 +392,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
               <button
                 type="button"
                 onClick={handleRestart}
-                className="h-7 w-7 rounded-[8px] bg-[#182240] hover:bg-[#7B61FF]/20 border border-[rgba(148,163,184,0.2)] text-[#CBD5E1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                className="h-8 w-8 rounded-[7px] bg-white hover:bg-[#F4F5F7] border border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
                 title="Reiniciar animación"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -378,7 +400,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
               <button
                 type="button"
                 onClick={() => jumpToStage(activeStageIndex - 1)}
-                className="h-7 w-7 rounded-[8px] bg-[#182240] hover:bg-[#7B61FF]/20 border border-[rgba(148,163,184,0.2)] text-[#CBD5E1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                className="h-8 w-8 rounded-[7px] bg-white hover:bg-[#F4F5F7] border border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
                 title="Etapa anterior"
               >
                 <SkipBack className="w-3.5 h-3.5" />
@@ -386,31 +408,28 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
               <button
                 type="button"
                 onClick={() => jumpToStage(activeStageIndex + 1)}
-                className="h-7 w-7 rounded-[8px] bg-[#182240] hover:bg-[#7B61FF]/20 border border-[rgba(148,163,184,0.2)] text-[#CBD5E1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                className="h-8 w-8 rounded-[7px] bg-white hover:bg-[#F4F5F7] border border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer"
                 title="Siguiente etapa"
               >
                 <SkipForward className="w-3.5 h-3.5" />
               </button>
 
-              {/* Progress Scrubber with stage tick dividers */}
-              <div className="flex-1 flex items-center gap-2 px-1">
-                <div className="relative flex-1 flex items-center">
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.002}
-                    value={progress}
-                    onChange={(e) => {
-                      setIsPlaying(false);
-                      setExploded(false);
-                      setProgress(parseFloat(e.target.value));
-                    }}
-                    className="w-full accent-[#38BDF8] cursor-pointer h-1.5"
-                    aria-label="Línea de tiempo del montaje"
-                  />
-                </div>
-                <span className="text-[10px] font-mono text-[#94a3b8] w-10 text-right">
+              <div className="flex-1 min-w-[140px] flex items-center gap-2.5 px-1">
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.002}
+                  value={progress}
+                  onChange={(e) => {
+                    setIsPlaying(false);
+                    setExploded(false);
+                    setProgress(parseFloat(e.target.value));
+                  }}
+                  className="w-full accent-[#0B5CAD] cursor-pointer h-1.5"
+                  aria-label="Línea de tiempo del montaje"
+                />
+                <span className="text-[11px] font-mono tabular-nums text-[#475569] w-10 text-right">
                   {Math.round(progress * 100)}%
                 </span>
               </div>
@@ -419,7 +438,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                 value={speed}
                 onChange={(e) => setSpeed(Number(e.target.value))}
                 aria-label="Velocidad de reproducción"
-                className="h-7 px-1.5 rounded bg-[#182240]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#cbd5e1] outline-none cursor-pointer"
+                className="h-8 px-2 rounded-[7px] bg-white border border-[rgba(15,23,42,0.12)] text-[11.5px] font-mono text-[#0F172A] outline-none cursor-pointer"
               >
                 {SPEED_OPTIONS.map((sp) => (
                   <option key={sp} value={sp}>
@@ -434,32 +453,32 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                   setIsPlaying(false);
                   setExploded((e) => !e);
                 }}
-                className={`h-7 px-2 rounded border text-[10px] font-medium flex items-center gap-1 cursor-pointer ${
+                className={`h-8 px-2.5 rounded-[7px] border text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   exploded
-                    ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                    : 'bg-[#182240]/90 border-[rgba(148,163,184,0.2)] text-[#cbd5e1] hover:border-[#38BDF8]/50'
+                    ? 'bg-[#FFFBEB] border-[#B45309]/40 text-[#B45309]'
+                    : 'bg-white border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
-                <Layers className="w-3 h-3" />
+                <Layers className="w-3.5 h-3.5" />
                 <span>{exploded ? 'Explosionado' : 'Ensamblado'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSettings((s) => ({ ...s, showLabels: !s.showLabels }))}
-                className={`h-7 px-2 rounded border text-[10px] font-medium flex items-center gap-1 cursor-pointer ${
+                className={`h-8 px-2.5 rounded-[7px] border text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   settings.showLabels
-                    ? 'bg-[#7B61FF]/20 border-[#38BDF8]/50 text-[#7DD3FC]'
-                    : 'bg-[#182240]/90 border-[rgba(148,163,184,0.2)] text-[#94a3b8]'
+                    ? 'bg-[#EFF6FF] border-[#0B5CAD]/35 text-[#0B5CAD]'
+                    : 'bg-white border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
-                <Tag className="w-3 h-3" />
+                <Tag className="w-3.5 h-3.5" />
                 <span>Etiquetas</span>
               </button>
             </div>
 
-            {/* Stage Selector Strip */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {/* Flat architectural stage selector strip */}
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
               {plan.stages.map((st, idx) => {
                 const isActive = !exploded && idx === activeStageIndex;
                 return (
@@ -467,18 +486,20 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                     key={st.id}
                     type="button"
                     onClick={() => jumpToStage(idx)}
-                    className={`px-2.5 py-1 rounded-full text-[10px] whitespace-nowrap flex items-center gap-1 border cursor-pointer transition-all ${
+                    className={`px-2.5 py-1.5 rounded-[6px] text-[11px] whitespace-nowrap flex items-center gap-1.5 border cursor-pointer transition-colors ${
                       isActive
-                        ? 'mp-gradient-active border-white/25'
-                        : 'bg-[#182240]/75 border-[rgba(148,163,184,0.18)] text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
+                        ? 'bg-[#0F172A] border-[#0F172A] text-white font-medium'
+                        : 'bg-[#F8FAFC] border-[rgba(15,23,42,0.09)] text-[#475569] hover:text-[#0F172A] hover:border-[rgba(15,23,42,0.2)]'
                     }`}
                   >
-                    <span className="font-mono text-[9px] opacity-85">{st.index}</span>
+                    <span className="font-mono text-[10px] tabular-nums opacity-75">
+                      0{st.index}
+                    </span>
                     <span>{st.shortTitle}</span>
                     {st.confidence === 'aproximado' && (
                       <span
                         title={st.confidenceNote}
-                        className="w-1.5 h-1.5 rounded-full bg-amber-300"
+                        className="w-1.5 h-1.5 rounded-full bg-[#B45309]"
                       />
                     )}
                   </button>
@@ -490,67 +511,97 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
       </div>
 
       {/* Right Control Panel */}
-      <aside className="w-full md:w-[320px] lg:w-[340px] max-h-[44vh] md:max-h-none shrink-0 mp-surface-glass mp-pixel-edge border-t md:border-t-0 md:border-l border-[rgba(148,163,184,0.18)] flex flex-col min-h-0">
-        {/* Sub-module switcher */}
-        <div className="grid grid-cols-2 border-b border-[rgba(148,163,184,0.18)] p-1.5 gap-1.5 bg-[#0B1020]/70">
-          <button
-            type="button"
-            onClick={() => setSubTab('animacion')}
-            className={`py-1.5 px-2 rounded-[9px] text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-              subTab === 'animacion'
-                ? 'mp-gradient-active'
-                : 'text-[#94A3B8] hover:bg-[#7B61FF]/15 hover:text-[#F8FAFC]'
-            }`}
-          >
-            <Film className="w-3.5 h-3.5" />
-            <span>Montaje</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSubTab('foto');
-              setIsPlaying(false);
-            }}
-            className={`py-1.5 px-2 rounded-[9px] text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-              subTab === 'foto'
-                ? 'mp-gradient-active'
-                : 'text-[#94A3B8] hover:bg-[#7B61FF]/15 hover:text-[#F8FAFC]'
-            }`}
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span>Fotorrealista</span>
-          </button>
-        </div>
+      <aside className="w-full md:w-[332px] lg:w-[356px] max-h-[44vh] md:max-h-none shrink-0 bg-white border-t md:border-t-0 md:border-l border-[rgba(15,23,42,0.09)] flex flex-col min-h-0">
+        {/* Show clean studio title when dedicated mode is supplied, else show switcher */}
+        {mode ? (
+          <div className="px-4 py-3 border-b border-[rgba(15,23,42,0.08)] flex items-center gap-2 shrink-0">
+            {mode === 'assembly' ? (
+              <>
+                <Film className="w-4 h-4 text-[#0B5CAD]" />
+                <div>
+                  <h1 className="text-[13.5px] font-semibold text-[#0F172A] leading-tight">
+                    Secuencia de montaje
+                  </h1>
+                  <p className="text-[11px] text-[#64748B]">
+                    Vista explosionada, dependencias y video
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <Camera className="w-4 h-4 text-[#0B5CAD]" />
+                <div>
+                  <h1 className="text-[13.5px] font-semibold text-[#0F172A] leading-tight">
+                    Estudio de presentación
+                  </h1>
+                  <p className="text-[11px] text-[#64748B]">
+                    Materiales PBR, iluminación y render HD/4K
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 border-b border-[rgba(15,23,42,0.09)] p-1.5 gap-1 bg-[#F8FAFC] shrink-0">
+            <button
+              type="button"
+              onClick={() => setSubTab('animacion')}
+              className={`py-1.5 px-2 rounded-[7px] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
+                subTab === 'animacion'
+                  ? 'bg-white text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.1)]'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              <Film className="w-3.5 h-3.5" />
+              <span>Montaje</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSubTab('foto');
+                setIsPlaying(false);
+              }}
+              className={`py-1.5 px-2 rounded-[7px] text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
+                subTab === 'foto'
+                  ? 'bg-white text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.1)]'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Fotorrealista</span>
+            </button>
+          </div>
+        )}
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-3 text-[11px]">
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-3 text-[12px]">
           {exportNotice && (
             <div
-              className={`rounded border px-2.5 py-2 text-[10px] leading-relaxed ${
+              className={`rounded-[8px] border px-3 py-2 text-[11px] leading-relaxed ${
                 exportNotice.kind === 'ok'
-                  ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-200'
+                  ? 'bg-[#F0FDFA] border-[#0F766E]/30 text-[#0F766E]'
                   : exportNotice.kind === 'warn'
-                    ? 'bg-amber-950/50 border-amber-700/60 text-amber-200'
-                    : 'bg-rose-950/50 border-rose-700/60 text-rose-200'
+                    ? 'bg-[#FFFBEB] border-[#B45309]/30 text-[#92400E]'
+                    : 'bg-[#FFF1F2] border-[#BE123C]/30 text-[#BE123C]'
               }`}
             >
               {exportNotice.text}
             </div>
           )}
 
-          {/* SUB-TAB 1: ANIMACIÓN TÉCNICA DE MONTAJE */}
+          {/* MONTAJE */}
           {subTab === 'animacion' && plan && (
             <>
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 p-2.5 space-y-1.5">
+              <div className={CARD_CLS}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#38BDF8]">
+                  <span className="text-[11px] font-semibold font-mono tabular-nums text-[#0B5CAD]">
                     Etapa {currentStage?.index ?? 1} de {plan.stages.length}
                   </span>
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${
+                    className={`text-[10.5px] font-medium ${
                       currentStage?.confidence === 'aproximado'
-                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                        : 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
+                        ? 'text-[#B45309]'
+                        : 'text-[#0F766E]'
                     }`}
                   >
                     {currentStage?.confidence === 'aproximado'
@@ -558,43 +609,38 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                       : 'Geometría exacta'}
                   </span>
                 </div>
-                <p className="text-[12px] font-semibold text-[#F8FAFC]">
-                  {currentStage?.title}
-                </p>
-                <p className="text-[10px] text-[#94a3b8] leading-relaxed">
+                <p className="text-[13px] font-semibold text-[#0F172A]">{currentStage?.title}</p>
+                <p className="text-[11.5px] text-[#475569] leading-relaxed">
                   {currentStage?.description}
                 </p>
-                <p className="text-[9px] text-[#94A3B8] italic">
-                  {currentStage?.confidenceNote}
-                </p>
+                <p className="text-[10.5px] text-[#64748B] italic">{currentStage?.confidenceNote}</p>
                 {frameState && (
-                  <p className="text-[9px] font-mono text-[#94A3B8] pt-0.5">
-                    Piezas visibles: {plan.nodes.length} · Sistema: {plan.assemblySystem}
+                  <p className="text-[10.5px] font-mono tabular-nums text-[#64748B] pt-1 border-t border-[rgba(15,23,42,0.07)]">
+                    Piezas: {plan.nodes.length} · Sistema: {plan.assemblySystem}
                   </p>
                 )}
               </div>
 
-              {/* Dependency Graph & Omitted Stages */}
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 p-2.5 space-y-1.5">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#cbd5e1]">
-                  Orden real de dependencias (sin colisión)
+              <div className={CARD_CLS}>
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  Orden de dependencias
                 </h3>
-                <div className="flex flex-wrap items-center gap-1 text-[9px]">
+                <div className="flex flex-wrap items-center gap-1 text-[10.5px]">
                   {plan.topologicalOrder.map((nid, idx) => (
                     <React.Fragment key={nid}>
-                      <span className="px-1.5 py-0.5 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[#cbd5e1] font-mono">
+                      <span className="px-1.5 py-0.5 rounded-[5px] bg-white border border-[rgba(15,23,42,0.1)] text-[#334155] font-mono">
                         {nid}
                       </span>
                       {idx < plan.topologicalOrder.length - 1 && (
-                        <span className="text-[#475569]">→</span>
+                        <span className="text-[#94A3B8]">→</span>
                       )}
                     </React.Fragment>
                   ))}
                 </div>
                 {plan.omittedStages.length > 0 && (
-                  <div className="pt-1 border-t border-[rgba(148,163,184,0.15)] space-y-0.5">
+                  <div className="pt-1.5 border-t border-[rgba(15,23,42,0.07)] space-y-0.5">
                     {plan.omittedStages.map((om) => (
-                      <p key={om.nominalStageNumber} className="text-[9px] text-[#94A3B8]">
+                      <p key={om.nominalStageNumber} className="text-[10.5px] text-[#64748B]">
                         Etapa nominal {om.nominalStageNumber} omitida: {om.reason}
                       </p>
                     ))}
@@ -602,30 +648,30 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                 )}
               </div>
 
-              {/* Export Animation Section (collapsible) */}
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 overflow-hidden">
+              {/* Export Animation Section */}
+              <div className="rounded-[10px] border border-[rgba(15,23,42,0.09)] bg-white overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setExportOpen((v) => !v)}
-                  className="w-full px-2.5 py-2 flex items-center justify-between text-[11px] font-semibold text-[#F8FAFC] hover:bg-[#1E2A4D] cursor-pointer"
+                  className="w-full px-3 py-2.5 flex items-center justify-between text-[12px] font-semibold text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
                 >
-                  <span className="flex items-center gap-1.5">
-                    <Download className="w-3.5 h-3.5 text-[#38BDF8]" />
+                  <span className="flex items-center gap-2">
+                    <Download className="w-3.5 h-3.5 text-[#0B5CAD]" />
                     Exportar animación
                   </span>
                   {exportOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 text-[#94A3B8]" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#64748B]" />
                   ) : (
-                    <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
+                    <ChevronRight className="w-3.5 h-3.5 text-[#64748B]" />
                   )}
                 </button>
 
                 {exportOpen && (
-                  <div className="p-2.5 pt-1 border-t border-[rgba(148,163,184,0.15)] space-y-2">
+                  <div className="p-3 pt-2 border-t border-[rgba(15,23,42,0.08)] space-y-2.5">
                     <div className="grid grid-cols-3 gap-1">
                       {(
                         [
-                          { id: 'mp4', label: 'MP4 Video' },
+                          { id: 'mp4', label: 'MP4' },
                           { id: 'gif', label: 'GIF' },
                           { id: 'png-seq', label: 'PNG ZIP' },
                         ] as Array<{ id: AnimationExportFormat; label: string }>
@@ -634,10 +680,10 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                           key={opt.id}
                           type="button"
                           onClick={() => setAnimExport((a) => ({ ...a, format: opt.id }))}
-                          className={`py-1 rounded text-[10px] font-medium border cursor-pointer ${
+                          className={`py-1.5 rounded-[7px] text-[11px] font-medium border cursor-pointer ${
                             animExport.format === opt.id
-                              ? 'mp-gradient-active border-white/25 text-white'
-                              : 'bg-[#0B1020]/90 border-[rgba(148,163,184,0.2)] text-[#cbd5e1]'
+                              ? 'bg-[#0F172A] border-[#0F172A] text-white'
+                              : 'bg-white border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#0F172A]'
                           }`}
                         >
                           {opt.label}
@@ -646,15 +692,15 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="space-y-0.5">
-                        <span className="text-[9px] text-[#94a3b8]">Resolución</span>
+                      <label className="space-y-1">
+                        <span className="text-[10.5px] text-[#64748B]">Resolución</span>
                         <select
                           value={`${animExport.width}x${animExport.height}`}
                           onChange={(e) => {
                             const [w, h] = e.target.value.split('x').map(Number);
                             setAnimExport((a) => ({ ...a, width: w, height: h }));
                           }}
-                          className="w-full h-7 px-1.5 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#F8FAFC]"
+                          className={SELECT_CLS}
                         >
                           {STUDIO_RESOLUTION_PRESETS.slice(0, 3).map((r) => (
                             <option key={r.label} value={`${r.width}x${r.height}`}>
@@ -663,8 +709,8 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                           ))}
                         </select>
                       </label>
-                      <label className="space-y-0.5">
-                        <span className="text-[9px] text-[#94a3b8]">Ángulo</span>
+                      <label className="space-y-1">
+                        <span className="text-[10.5px] text-[#64748B]">Ángulo</span>
                         <select
                           value={animExport.cameraPreset}
                           onChange={(e) =>
@@ -673,7 +719,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                               cameraPreset: e.target.value as StudioCameraPreset | 'current',
                             }))
                           }
-                          className="w-full h-7 px-1.5 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#F8FAFC]"
+                          className={SELECT_CLS}
                         >
                           <option value="current">Cámara actual</option>
                           {CAMERA_PRESETS.map((cp) => (
@@ -683,8 +729,8 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                           ))}
                         </select>
                       </label>
-                      <label className="space-y-0.5">
-                        <span className="text-[9px] text-[#94a3b8]">Duración (s)</span>
+                      <label className="space-y-1">
+                        <span className="text-[10.5px] text-[#64748B]">Duración (s)</span>
                         <input
                           type="number"
                           min={4}
@@ -696,11 +742,11 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                               durationSec: Math.max(4, Math.min(30, Number(e.target.value) || 10)),
                             }))
                           }
-                          className="w-full h-7 px-2 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#F8FAFC]"
+                          className={`${SELECT_CLS} font-mono tabular-nums`}
                         />
                       </label>
-                      <label className="space-y-0.5">
-                        <span className="text-[9px] text-[#94a3b8]">FPS</span>
+                      <label className="space-y-1">
+                        <span className="text-[10.5px] text-[#64748B]">FPS</span>
                         <input
                           type="number"
                           min={8}
@@ -712,12 +758,12 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                               fps: Math.max(8, Math.min(30, Number(e.target.value) || 24)),
                             }))
                           }
-                          className="w-full h-7 px-2 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#F8FAFC]"
+                          className={`${SELECT_CLS} font-mono tabular-nums`}
                         />
                       </label>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#cbd5e1]">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[#334155]">
                       <label className="flex items-center gap-1.5 cursor-pointer">
                         <input
                           type="checkbox"
@@ -725,7 +771,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                           onChange={(e) =>
                             setAnimExport((a) => ({ ...a, includeLabels: e.target.checked }))
                           }
-                          className="accent-[#38BDF8]"
+                          className="accent-[#0B5CAD]"
                         />
                         Etiquetas 3D
                       </label>
@@ -736,7 +782,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                           onChange={(e) =>
                             setAnimExport((a) => ({ ...a, includeCaptions: e.target.checked }))
                           }
-                          className="accent-[#38BDF8]"
+                          className="accent-[#0B5CAD]"
                         />
                         Pie de etapa
                       </label>
@@ -744,13 +790,13 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
 
                     {isExporting && (
                       <div className="space-y-1">
-                        <div className="h-1.5 rounded bg-[#0B1020]/90 overflow-hidden">
+                        <div className="h-1.5 rounded bg-[#E2E8F0] overflow-hidden">
                           <div
-                            className="h-full mp-gradient-bar transition-all"
+                            className="h-full bg-[#0B5CAD] transition-all"
                             style={{ width: `${Math.round(exportProgress * 100)}%` }}
                           />
                         </div>
-                        <p className="text-[9px] text-[#7DD3FC]">{exportStatus}</p>
+                        <p className="text-[10.5px] text-[#0B5CAD]">{exportStatus}</p>
                       </div>
                     )}
 
@@ -758,7 +804,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                       type="button"
                       disabled={isExporting || !generated}
                       onClick={() => void handleExportAnimation()}
-                      className="w-full h-9 rounded-[10px] mp-gradient-btn disabled:opacity-45 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full h-9 rounded-[8px] st-btn-accent disabled:opacity-45 text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       {isExporting ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -771,12 +817,13 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                           ? 'MP4'
                           : animExport.format === 'gif'
                             ? 'GIF'
-                            : 'Secuencia PNG'}
+                            : 'secuencia PNG'}
                       </span>
                     </button>
                     {animExport.format === 'mp4' && (
-                      <p className="text-[9px] text-[#94A3B8] leading-snug">
-                        Usa H.264 WebCodecs nativo; si tu navegador no lo habilita, exporta WebM real automáticamente.
+                      <p className="text-[10.5px] text-[#64748B] leading-snug">
+                        Usa H.264 WebCodecs nativo; si el navegador no lo habilita, exporta WebM
+                        real automáticamente.
                       </p>
                     )}
                   </div>
@@ -785,26 +832,27 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
             </>
           )}
 
-          {/* SUB-TAB 2: VISUALIZACIÓN FOTORREALISTA */}
+          {/* PRESENTACIÓN PBR */}
           {subTab === 'foto' && (
             <>
               <button
                 type="button"
                 disabled={!generated}
                 onClick={handleGeneratePhotorealistic}
-                className="w-full h-10 rounded-[12px] mp-gradient-btn disabled:opacity-40 text-[11px] font-bold tracking-[0.06em] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full h-9 rounded-[8px] st-btn-accent disabled:opacity-40 text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>GENERAR VISUALIZACIÓN FOTORREALISTA</span>
+                <span>Actualizar visualización PBR</span>
               </button>
 
-              <p className="text-[9px] text-[#94A3B8] leading-snug -mt-1">
-                Renderizado 3D PBR directo sobre los sólidos exactos de fabricación (no utiliza IA generativa ni altera la tipografía).
+              <p className="text-[10.5px] text-[#64748B] leading-snug -mt-1">
+                Renderizado 3D directo sobre los sólidos exactos de fabricación (no altera la
+                tipografía).
               </p>
 
               {/* Scenarios */}
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 p-2.5 space-y-2">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#cbd5e1]">
+              <div className={CARD_CLS}>
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   Escenario de presentación
                 </h3>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -813,31 +861,37 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                       key={sc.id}
                       type="button"
                       onClick={() => setSettings((s) => ({ ...s, scenario: sc.id }))}
-                      className={`p-1.5 rounded border text-left cursor-pointer ${
+                      className={`p-2 rounded-[7px] border text-left cursor-pointer transition-colors ${
                         settings.scenario === sc.id
-                          ? 'bg-[#7B61FF]/20 border-[#38BDF8] text-[#F8FAFC]'
-                          : 'bg-[#0B1020]/90 border-[rgba(148,163,184,0.2)] text-[#94a3b8] hover:text-[#F8FAFC]'
+                          ? 'bg-[#0F172A] border-[#0F172A] text-white'
+                          : 'bg-white border-[rgba(15,23,42,0.1)] text-[#334155] hover:border-[rgba(15,23,42,0.25)]'
                       }`}
                     >
-                      <div className="text-[10px] font-semibold">{sc.label}</div>
-                      <div className="text-[8.5px] opacity-75">{sc.desc}</div>
+                      <div className="text-[11.5px] font-semibold">{sc.label}</div>
+                      <div
+                        className={`text-[10px] leading-tight mt-0.5 ${
+                          settings.scenario === sc.id ? 'text-[#CBD5E1]' : 'text-[#64748B]'
+                        }`}
+                      >
+                        {sc.desc}
+                      </div>
                     </button>
                   ))}
                 </div>
 
                 {settings.scenario === 'studio-neutral' && (
                   <div className="flex items-center justify-between pt-1">
-                    <span className="text-[10px] text-[#94a3b8]">Fondo estudio:</span>
+                    <span className="text-[11px] text-[#475569]">Fondo estudio</span>
                     <div className="flex gap-1">
                       {(['white', 'gray', 'black'] as StudioBgTone[]).map((tone) => (
                         <button
                           key={tone}
                           type="button"
                           onClick={() => setSettings((s) => ({ ...s, bgTone: tone }))}
-                          className={`px-2 py-0.5 rounded text-[9px] border cursor-pointer capitalize ${
+                          className={`px-2 py-0.5 rounded-[5px] text-[10.5px] border cursor-pointer ${
                             settings.bgTone === tone
-                              ? 'border-[#38BDF8] bg-[#2563eb]/25 text-white'
-                              : 'border-[rgba(148,163,184,0.2)] bg-[#0B1020]/90 text-[#94a3b8]'
+                              ? 'border-[#0B5CAD] bg-[#EFF6FF] text-[#0B5CAD] font-medium'
+                              : 'border-[rgba(15,23,42,0.12)] bg-white text-[#475569]'
                           }`}
                         >
                           {tone === 'white' ? 'Blanco' : tone === 'gray' ? 'Gris' : 'Negro'}
@@ -849,30 +903,30 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
 
                 {settings.scenario === 'wall' && (
                   <label className="flex items-center justify-between pt-1">
-                    <span className="text-[10px] text-[#94a3b8]">Color de pared:</span>
+                    <span className="text-[11px] text-[#475569]">Color de pared</span>
                     <input
                       type="color"
                       value={settings.wallColor}
                       onChange={(e) => setSettings((s) => ({ ...s, wallColor: e.target.value }))}
-                      className="w-8 h-5 rounded cursor-pointer border border-[rgba(148,163,184,0.24)] bg-transparent"
+                      className="w-8 h-6 rounded cursor-pointer border border-[rgba(15,23,42,0.18)] bg-transparent"
                     />
                   </label>
                 )}
               </div>
 
-              {/* Materials: Body, Base & Acrylic */}
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 p-2.5 space-y-2">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#cbd5e1]">
+              {/* Materials PBR */}
+              <div className={CARD_CLS}>
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   Materiales PBR ({params.printMaterial})
                 </h3>
 
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-[#cbd5e1]">Color cuerpo</span>
+                  <span className="text-[11.5px] text-[#334155]">Color cuerpo</span>
                   <input
                     type="color"
                     value={settings.bodyColor}
                     onChange={(e) => setSettings((s) => ({ ...s, bodyColor: e.target.value }))}
-                    className="w-8 h-5 rounded cursor-pointer border border-[rgba(148,163,184,0.24)] bg-transparent"
+                    className="w-8 h-6 rounded cursor-pointer border border-[rgba(15,23,42,0.18)] bg-transparent"
                   />
                 </div>
                 <div className="grid grid-cols-3 gap-1">
@@ -881,10 +935,10 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                       key={f.id}
                       type="button"
                       onClick={() => setSettings((s) => ({ ...s, bodyFinish: f.id }))}
-                      className={`py-1 rounded text-[9.5px] border cursor-pointer ${
+                      className={`py-1 rounded-[6px] text-[11px] border cursor-pointer ${
                         settings.bodyFinish === f.id
-                          ? 'mp-gradient-active border-white/25 text-white'
-                          : 'bg-[#0B1020]/90 border-[rgba(148,163,184,0.2)] text-[#cbd5e1]'
+                          ? 'bg-[#0F172A] border-[#0F172A] text-white font-medium'
+                          : 'bg-white border-[rgba(15,23,42,0.12)] text-[#475569]'
                       }`}
                     >
                       {f.label}
@@ -892,40 +946,44 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                   ))}
                 </div>
 
-                {/* Acrylic Style */}
-                <div className="pt-1.5 border-t border-[rgba(148,163,184,0.15)] space-y-1.5">
-                  <span className="text-[10px] font-semibold text-[#cbd5e1]">Acrílico frontal</span>
+                <div className="pt-2 border-t border-[rgba(15,23,42,0.08)] space-y-1.5">
+                  <span className="text-[11.5px] font-medium text-[#334155]">Acrílico frontal</span>
                   <div className="grid grid-cols-2 gap-1">
                     {ACRYLIC_OPTIONS.map((ac) => (
                       <button
                         key={ac.id}
                         type="button"
                         onClick={() => setSettings((s) => ({ ...s, acrylicStyle: ac.id }))}
-                        className={`py-1 rounded text-[9.5px] border cursor-pointer ${
+                        className={`py-1 rounded-[6px] text-[11px] border cursor-pointer ${
                           settings.acrylicStyle === ac.id
-                            ? 'mp-gradient-active border-white/25 text-white'
-                            : 'bg-[#0B1020]/90 border-[rgba(148,163,184,0.2)] text-[#cbd5e1]'
+                            ? 'bg-[#0F172A] border-[#0F172A] text-white font-medium'
+                            : 'bg-white border-[rgba(15,23,42,0.12)] text-[#475569]'
                         }`}
                       >
                         {ac.label}
                       </button>
                     ))}
                   </div>
-                  {(settings.acrylicStyle === 'color' || settings.acrylicStyle === 'translucent') && (
-                    <label className="flex items-center justify-between">
-                      <span className="text-[10px] text-[#94a3b8]">Tinte acrílico</span>
+                  {(settings.acrylicStyle === 'color' ||
+                    settings.acrylicStyle === 'translucent') && (
+                    <label className="flex items-center justify-between pt-0.5">
+                      <span className="text-[11px] text-[#475569]">Tinte acrílico</span>
                       <input
                         type="color"
                         value={settings.acrylicColor}
-                        onChange={(e) => setSettings((s) => ({ ...s, acrylicColor: e.target.value }))}
-                        className="w-8 h-5 rounded cursor-pointer border border-[rgba(148,163,184,0.24)] bg-transparent"
+                        onChange={(e) =>
+                          setSettings((s) => ({ ...s, acrylicColor: e.target.value }))
+                        }
+                        className="w-8 h-6 rounded cursor-pointer border border-[rgba(15,23,42,0.18)] bg-transparent"
                       />
                     </label>
                   )}
-                  <label className="block space-y-0.5">
-                    <div className="flex justify-between text-[9.5px] text-[#94a3b8]">
+                  <label className="block space-y-1 pt-0.5">
+                    <div className="flex justify-between text-[11px] text-[#475569]">
                       <span>Difusión lumínica</span>
-                      <span className="font-mono">{Math.round(settings.acrylicDiffusion * 100)}%</span>
+                      <span className="font-mono tabular-nums">
+                        {Math.round(settings.acrylicDiffusion * 100)}%
+                      </span>
                     </div>
                     <input
                       type="range"
@@ -936,33 +994,32 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                       onChange={(e) =>
                         setSettings((s) => ({ ...s, acrylicDiffusion: Number(e.target.value) }))
                       }
-                      className="w-full accent-[#38BDF8]"
+                      className="w-full accent-[#0B5CAD]"
                     />
                   </label>
                 </div>
 
-                {/* Collapsible advanced material options */}
                 <button
                   type="button"
                   onClick={() => setAdvancedMatOpen((v) => !v)}
-                  className="w-full pt-1.5 border-t border-[rgba(148,163,184,0.15)] flex items-center justify-between text-[9.5px] text-[#94a3b8] hover:text-[#F8FAFC] cursor-pointer"
+                  className="w-full pt-2 border-t border-[rgba(15,23,42,0.08)] flex items-center justify-between text-[11px] text-[#475569] hover:text-[#0F172A] cursor-pointer"
                 >
                   <span>Base posterior y micro-capas FDM</span>
                   {advancedMatOpen ? (
-                    <ChevronDown className="w-3 h-3" />
+                    <ChevronDown className="w-3.5 h-3.5" />
                   ) : (
-                    <ChevronRight className="w-3 h-3" />
+                    <ChevronRight className="w-3.5 h-3.5" />
                   )}
                 </button>
                 {advancedMatOpen && (
-                  <div className="space-y-1.5 pt-1">
+                  <div className="space-y-2 pt-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-[#cbd5e1]">Color base</span>
+                      <span className="text-[11px] text-[#334155]">Color base</span>
                       <input
                         type="color"
                         value={settings.baseColor}
                         onChange={(e) => setSettings((s) => ({ ...s, baseColor: e.target.value }))}
-                        className="w-8 h-5 rounded cursor-pointer border border-[rgba(148,163,184,0.24)] bg-transparent"
+                        className="w-8 h-6 rounded cursor-pointer border border-[rgba(15,23,42,0.18)] bg-transparent"
                       />
                     </div>
                     <div className="grid grid-cols-3 gap-1">
@@ -971,24 +1028,24 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                           key={f.id}
                           type="button"
                           onClick={() => setSettings((s) => ({ ...s, baseFinish: f.id }))}
-                          className={`py-0.5 rounded text-[9px] border cursor-pointer ${
+                          className={`py-1 rounded-[6px] text-[10.5px] border cursor-pointer ${
                             settings.baseFinish === f.id
-                              ? 'mp-gradient-active border-white/25 text-white'
-                              : 'bg-[#0B1020]/90 border-[rgba(148,163,184,0.2)] text-[#cbd5e1]'
+                              ? 'bg-[#0F172A] border-[#0F172A] text-white font-medium'
+                              : 'bg-white border-[rgba(15,23,42,0.12)] text-[#475569]'
                           }`}
                         >
                           {f.label}
                         </button>
                       ))}
                     </div>
-                    <label className="flex items-center gap-1.5 text-[10px] text-[#cbd5e1] cursor-pointer">
+                    <label className="flex items-center gap-1.5 text-[11px] text-[#334155] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={settings.showLayerLines}
                         onChange={(e) =>
                           setSettings((s) => ({ ...s, showLayerLines: e.target.checked }))
                         }
-                        className="accent-[#38BDF8]"
+                        className="accent-[#0B5CAD]"
                       />
                       Simular líneas de capa FDM ({params.layerHeightMm.toFixed(2)} mm)
                     </label>
@@ -997,20 +1054,20 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
               </div>
 
               {/* LED Lighting */}
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 p-2.5 space-y-2">
+              <div className={CARD_CLS}>
                 <div className="flex items-center justify-between">
-                  <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#cbd5e1] flex items-center gap-1.5">
-                    <Lightbulb className="w-3.5 h-3.5 text-amber-300" />
+                  <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+                    <Lightbulb className="w-3.5 h-3.5 text-[#B45309]" />
                     Iluminación LED
                   </h3>
                   {hasLeds && (
                     <button
                       type="button"
                       onClick={() => setSettings((s) => ({ ...s, ledsEnabled: !s.ledsEnabled }))}
-                      className={`px-2 py-0.5 rounded text-[9px] font-semibold cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border cursor-pointer ${
                         settings.ledsEnabled
-                          ? 'bg-amber-500/25 border border-amber-400/50 text-amber-200'
-                          : 'bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[#94A3B8]'
+                          ? 'bg-[#FFFBEB] border-[#B45309]/35 text-[#B45309]'
+                          : 'bg-white border-[rgba(15,23,42,0.12)] text-[#64748B]'
                       }`}
                     >
                       {settings.ledsEnabled ? 'Encendida' : 'Apagada'}
@@ -1019,25 +1076,25 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                 </div>
 
                 {!hasLeds ? (
-                  <p className="text-[9.5px] text-[#94a3b8] leading-snug">
+                  <p className="text-[11px] text-[#64748B] leading-snug">
                     Esta letra tiene 0 módulos LED reales; no se simula iluminación artificial.
                   </p>
                 ) : (
                   <>
-                    <div className="grid grid-cols-2 gap-1">
+                    <div className="grid grid-cols-2 gap-1.5">
                       {LED_PRESETS.map((lp) => (
                         <button
                           key={lp.id}
                           type="button"
                           onClick={() => setSettings((s) => ({ ...s, ledTempPreset: lp.id }))}
-                          className={`px-1.5 py-1 rounded border flex items-center gap-1.5 text-[9.5px] cursor-pointer ${
+                          className={`px-2 py-1.5 rounded-[7px] border flex items-center gap-2 text-[11px] cursor-pointer ${
                             settings.ledTempPreset === lp.id
-                              ? 'bg-[#7B61FF]/22 border-[#38BDF8] text-white'
-                              : 'bg-[#0B1020]/90 border-[rgba(148,163,184,0.2)] text-[#cbd5e1]'
+                              ? 'bg-[#EFF6FF] border-[#0B5CAD] text-[#0B5CAD] font-medium'
+                              : 'bg-white border-[rgba(15,23,42,0.12)] text-[#334155]'
                           }`}
                         >
                           <span
-                            className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
+                            className="w-3 h-3 rounded-full border border-[rgba(15,23,42,0.2)] shrink-0"
                             style={{ background: lp.swatch }}
                           />
                           <span>{lp.label}</span>
@@ -1046,21 +1103,23 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                     </div>
                     {settings.ledTempPreset === 'rgb' && (
                       <label className="flex items-center justify-between">
-                        <span className="text-[10px] text-[#94a3b8]">Color RGB LED</span>
+                        <span className="text-[11px] text-[#475569]">Color RGB LED</span>
                         <input
                           type="color"
                           value={settings.ledCustomColor}
                           onChange={(e) =>
                             setSettings((s) => ({ ...s, ledCustomColor: e.target.value }))
                           }
-                          className="w-8 h-5 rounded cursor-pointer border border-[rgba(148,163,184,0.24)] bg-transparent"
+                          className="w-8 h-6 rounded cursor-pointer border border-[rgba(15,23,42,0.18)] bg-transparent"
                         />
                       </label>
                     )}
-                    <label className="block space-y-0.5">
-                      <div className="flex justify-between text-[9.5px] text-[#94a3b8]">
+                    <label className="block space-y-1">
+                      <div className="flex justify-between text-[11px] text-[#475569]">
                         <span>Intensidad</span>
-                        <span className="font-mono">{settings.ledIntensity.toFixed(2)}×</span>
+                        <span className="font-mono tabular-nums">
+                          {settings.ledIntensity.toFixed(2)}×
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -1071,7 +1130,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                         onChange={(e) =>
                           setSettings((s) => ({ ...s, ledIntensity: Number(e.target.value) }))
                         }
-                        className="w-full accent-amber-400"
+                        className="w-full accent-[#B45309]"
                       />
                     </label>
                   </>
@@ -1079,14 +1138,14 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
               </div>
 
               {/* Camera FOV & Saved Views */}
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 p-2.5 space-y-2">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#cbd5e1]">
+              <div className={CARD_CLS}>
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
                   Cámara y vistas guardadas
                 </h3>
-                <label className="block space-y-0.5">
-                  <div className="flex justify-between text-[9.5px] text-[#94a3b8]">
+                <label className="block space-y-1">
+                  <div className="flex justify-between text-[11px] text-[#475569]">
                     <span>Ángulo focal (FOV)</span>
-                    <span className="font-mono">{settings.fovDeg}°</span>
+                    <span className="font-mono tabular-nums">{settings.fovDeg}°</span>
                   </div>
                   <input
                     type="range"
@@ -1097,25 +1156,25 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                     onChange={(e) =>
                       setSettings((s) => ({ ...s, fovDeg: Number(e.target.value) }))
                     }
-                    className="w-full accent-[#38BDF8]"
+                    className="w-full accent-[#0B5CAD]"
                   />
                 </label>
 
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   <input
                     type="text"
                     placeholder="Nombre de vista..."
                     value={viewNameInput}
                     onChange={(e) => setViewNameInput(e.target.value)}
-                    className="flex-1 h-7 px-2 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#F8FAFC] outline-none"
+                    className={SELECT_CLS}
                   />
                   <button
                     type="button"
                     onClick={handleSaveCurrentView}
                     title="Guardar vista actual"
-                    className="h-7 px-2 rounded mp-gradient-btn text-white text-[10px] flex items-center gap-1 cursor-pointer"
+                    className="h-8 px-2.5 rounded-[7px] st-btn-primary text-white flex items-center justify-center cursor-pointer shrink-0"
                   >
-                    <Bookmark className="w-3 h-3" />
+                    <Bookmark className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
@@ -1124,22 +1183,22 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                     {savedViews.map((v) => (
                       <div
                         key={v.id}
-                        className="flex items-center justify-between gap-1 px-2 py-1 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.15)]"
+                        className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-[6px] bg-white border border-[rgba(15,23,42,0.1)]"
                       >
                         <button
                           type="button"
                           onClick={() => handleLoadView(v)}
-                          className="text-[10px] text-[#cbd5e1] hover:text-white truncate text-left flex-1 cursor-pointer"
+                          className="text-[11px] text-[#334155] hover:text-[#0F172A] truncate text-left flex-1 cursor-pointer"
                         >
                           {v.name}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteView(v.id)}
-                          className="text-[#94A3B8] hover:text-rose-400 cursor-pointer"
+                          className="text-[#94A3B8] hover:text-[#BE123C] cursor-pointer"
                           title="Eliminar vista"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     ))}
@@ -1148,9 +1207,9 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
               </div>
 
               {/* Still Image & Multi-Angle Export */}
-              <div className="rounded-lg border border-[rgba(148,163,184,0.18)] bg-[#182240]/82 p-2.5 space-y-2">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#cbd5e1] flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <div className={CARD_CLS}>
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-[#0B5CAD]" />
                   Exportar imágenes
                 </h3>
 
@@ -1161,7 +1220,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                       const [w, h] = e.target.value.split('x').map(Number);
                       setStillExport((st) => ({ ...st, width: w, height: h }));
                     }}
-                    className="h-7 px-1.5 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#F8FAFC]"
+                    className={SELECT_CLS}
                   >
                     {STUDIO_RESOLUTION_PRESETS.map((r) => (
                       <option key={r.label} value={`${r.width}x${r.height}`}>
@@ -1177,21 +1236,21 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                         format: e.target.value as 'png' | 'jpeg',
                       }))
                     }
-                    className="h-7 px-1.5 rounded bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] text-[10px] text-[#F8FAFC]"
+                    className={SELECT_CLS}
                   >
                     <option value="png">PNG sin pérdida</option>
                     <option value="jpeg">JPG alta calidad</option>
                   </select>
                 </div>
 
-                <label className="flex items-center gap-1.5 text-[10px] text-[#cbd5e1] cursor-pointer">
+                <label className="flex items-center gap-1.5 text-[11px] text-[#334155] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={stillExport.includeCaption}
                     onChange={(e) =>
                       setStillExport((st) => ({ ...st, includeCaption: e.target.checked }))
                     }
-                    className="accent-[#38BDF8]"
+                    className="accent-[#0B5CAD]"
                   />
                   Incluir ficha técnica al pie
                 </label>
@@ -1200,7 +1259,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                   type="button"
                   disabled={isExporting || !generated}
                   onClick={() => void handleExportStill()}
-                  className="w-full h-8 rounded mp-gradient-btn disabled:opacity-45 text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full h-9 rounded-[8px] st-btn-primary disabled:opacity-45 text-[12px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {isExporting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1214,9 +1273,9 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
                   type="button"
                   disabled={isExporting || !generated}
                   onClick={() => void handleExportMultiAngle()}
-                  className="w-full h-7 rounded bg-[#182240]/90 hover:bg-[#1E2A4D] border border-[rgba(148,163,184,0.22)] disabled:opacity-45 text-[#cbd5e1] text-[10px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full h-8 rounded-[8px] st-btn-secondary disabled:opacity-45 text-[11.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Layers className="w-3 h-3" />
+                  <Layers className="w-3.5 h-3.5" />
                   <span>Exportar serie multiángulo (ZIP)</span>
                 </button>
               </div>

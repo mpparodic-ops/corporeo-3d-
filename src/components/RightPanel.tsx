@@ -1,17 +1,12 @@
 import React, { useState } from 'react';
 import {
-  Box,
+  ArrowRight,
   ChevronDown,
   ChevronUp,
   Cpu,
-  Download,
   Droplets,
   Layers,
-  Lightbulb,
-  Printer,
-  Ruler,
   ShieldPlus,
-  Square,
   Wrench,
 } from 'lucide-react';
 import type {
@@ -19,6 +14,7 @@ import type {
   AssemblySystem,
   CableExitZone,
   CombinedManufacturingProfile,
+  ComponentId,
   CorporeoParams,
   DxfParseResult,
   EnvironmentProtectionMode,
@@ -43,11 +39,13 @@ interface RightPanelProps {
   generated: GeneratedLetterResult | null;
   combinedProfiles: CombinedManufacturingProfile[];
   isExportingAll: boolean;
+  selectedComponent?: ComponentId | null;
   onTabChange: (tab: RightTabId) => void;
   onUpdateParams: (patch: Partial<CorporeoParams>) => void;
   onProfilesChange: (next: CombinedManufacturingProfile[]) => void;
   onSelectAssemblySystem: (sys: AssemblySystem) => void;
   onOpenCalibration: () => void;
+  onOpenManufacturing?: () => void;
   onExportBodyStl: () => void;
   onExportBaseStl: () => void;
   onExportRetainerStl: () => void;
@@ -60,16 +58,34 @@ interface RightPanelProps {
   onOpenInSlicer: (slicer: 'Bambu Studio' | 'OrcaSlicer') => Promise<string | null>;
 }
 
-const TABS: Array<{ id: RightTabId; label: string; icon: React.ReactNode }> = [
-  { id: 'geometria', label: 'Geometría', icon: <Ruler className="w-3.5 h-3.5" /> },
-  { id: 'paredes', label: 'Paredes', icon: <Box className="w-3.5 h-3.5" /> },
-  { id: 'base', label: 'Base post.', icon: <Wrench className="w-3.5 h-3.5" /> },
-  { id: 'acrilico', label: 'Acrílico', icon: <Square className="w-3.5 h-3.5" /> },
-  { id: 'material', label: 'Material', icon: <Printer className="w-3.5 h-3.5" /> },
-  { id: 'proteccion', label: 'Protección', icon: <Droplets className="w-3.5 h-3.5" /> },
-  { id: 'led', label: 'LED', icon: <Lightbulb className="w-3.5 h-3.5" /> },
-  { id: 'exportacion', label: 'Exportar', icon: <Download className="w-3.5 h-3.5" /> },
+const DESIGN_TABS: Array<{ id: RightTabId; label: string }> = [
+  { id: 'geometria', label: 'Geometría' },
+  { id: 'paredes', label: 'Paredes' },
+  { id: 'base', label: 'Encastre' },
+  { id: 'acrilico', label: 'Acrílico' },
+  { id: 'led', label: 'LED' },
 ];
+
+const COMPONENT_LABELS: Partial<Record<ComponentId, string>> = {
+  cuerpo: 'Cuerpo perimetral',
+  base: 'Base posterior',
+  acrilico: 'Acrílico frontal',
+  retenedor: 'Aro retenedor XY',
+  retenedores: 'Retenedores acrílico',
+  pestanas: 'Pestañas Snap-Fit',
+  alojamientos: 'Alojamientos Snap-Fit',
+  guiado: 'Guiado escalonado',
+  liberacion: 'Acceso de liberación',
+  sellado: 'Sellado perimetral',
+  tornillos: 'Tornillería',
+  leds: 'Módulos LED',
+};
+
+const SELECT_CLS =
+  'bg-white border border-[rgba(15,23,42,0.14)] rounded-[7px] px-2.5 py-1.5 text-[12px] text-[#0F172A] outline-none focus:border-[#0B5CAD] focus:ring-2 focus:ring-[#0B5CAD]/15 transition-colors';
+
+const SECTION_BOX_CLS =
+  'p-2.5 rounded-[8px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.08)] flex flex-col gap-2';
 
 export const RightPanel: React.FC<RightPanelProps> = ({
   activeTab,
@@ -78,11 +94,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   generated,
   combinedProfiles,
   isExportingAll,
+  selectedComponent,
   onTabChange,
   onUpdateParams,
   onProfilesChange,
   onSelectAssemblySystem,
   onOpenCalibration,
+  onOpenManufacturing,
   onExportBodyStl,
   onExportBaseStl,
   onExportRetainerStl,
@@ -95,6 +113,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onOpenInSlicer,
 }) => {
   const [showSystemCards, setShowSystemCards] = useState(false);
+  const [showProtectionInLed, setShowProtectionInLed] = useState(false);
   const isSnapLike = params.assemblySystem === 'snap-fit' || params.assemblySystem === 'hybrid';
   const isScrewedLike =
     params.assemblySystem === 'mixed-screws' || params.assemblySystem === 'hybrid';
@@ -107,114 +126,158 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       : 0.8;
 
   const currentWidth = generated?.bbox2D.width ?? activeLetter?.bbox.width ?? 0;
-  const currentHeight = generated?.bbox2D.height ?? activeLetter?.bbox.height ?? params.targetHeightMm;
+  const currentHeight =
+    generated?.bbox2D.height ?? activeLetter?.bbox.height ?? params.targetHeightMm;
+
+  const isLegacySecondaryTab =
+    activeTab === 'proteccion' || activeTab === 'material' || activeTab === 'exportacion';
 
   return (
-    <aside className="w-full lg:w-88 xl:w-92 bg-[#121A33]/92 mp-pixel-edge border-l border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
-      {/* Compact 3-option Assembly System bar */}
-      <div className="bg-[#0D1326] border-b border-[rgba(148,163,184,0.18)] px-2.5 py-2 flex flex-col gap-1.5 shrink-0">
-        <div className="flex items-center justify-between gap-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#7DD3FC]">
-            Sistema de Ensamblaje
-          </span>
+    <aside className="w-full lg:w-[328px] xl:w-[348px] bg-white border-l border-[rgba(15,23,42,0.09)] flex flex-col shrink-0 overflow-hidden select-none text-[#0F172A]">
+      {/* Compact 3-option constructive system switcher */}
+      <div className="bg-[#F8FAFC] border-b border-[rgba(15,23,42,0.08)] px-3 py-2.5 flex flex-col gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[#475569]">Sistema constructivo</span>
           <button
             type="button"
             onClick={() => setShowSystemCards((v) => !v)}
-            className="text-[10px] text-[#8b98ac] hover:text-white flex items-center gap-0.5 cursor-pointer"
+            className="text-[11px] font-medium text-[#0B5CAD] hover:underline flex items-center gap-0.5 cursor-pointer"
           >
             <span>{showSystemCards ? 'Ocultar' : 'Esquemas'}</span>
-            {showSystemCards ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            {showSystemCards ? (
+              <ChevronUp className="w-3 h-3" />
+            ) : (
+              <ChevronDown className="w-3 h-3" />
+            )}
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-1">
-          <button
-            type="button"
-            onClick={() => onSelectAssemblySystem('mixed-screws')}
-            className={`px-1.5 py-1.5 rounded border text-[9.5px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-              params.assemblySystem === 'mixed-screws'
-                ? 'bg-[#1d283a] border-[#38BDF8] text-white'
-                : 'bg-[#121A33]/92 border-[#272e3a] text-[#8c98ab] hover:text-white'
-            }`}
-          >
-            <Wrench className="w-3 h-3 text-[#38BDF8] shrink-0" />
-            <span className="truncate">A · Mixto</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectAssemblySystem('snap-fit')}
-            className={`px-1.5 py-1.5 rounded border text-[9.5px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-              params.assemblySystem === 'snap-fit'
-                ? 'bg-[#132924] border-[#10b981] text-white'
-                : 'bg-[#121A33]/92 border-[#272e3a] text-[#8c98ab] hover:text-white'
-            }`}
-          >
-            <Layers className="w-3 h-3 text-[#34d399] shrink-0" />
-            <span className="truncate">B · Snap</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectAssemblySystem('hybrid')}
-            className={`px-1.5 py-1.5 rounded border text-[9.5px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
-              params.assemblySystem === 'hybrid'
-                ? 'bg-[#2b2210] border-[#f59e0b] text-white'
-                : 'bg-[#121A33]/92 border-[#272e3a] text-[#8c98ab] hover:text-white'
-            }`}
-          >
-            <ShieldPlus className="w-3 h-3 text-[#fbbf24] shrink-0" />
-            <span className="truncate">C · Híbrido</span>
-          </button>
+        <div className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              {
+                id: 'mixed-screws' as AssemblySystem,
+                label: 'A · Mixto',
+                icon: <Wrench className="w-3 h-3 shrink-0" />,
+              },
+              {
+                id: 'snap-fit' as AssemblySystem,
+                label: 'B · Snap',
+                icon: <Layers className="w-3 h-3 shrink-0" />,
+              },
+              {
+                id: 'hybrid' as AssemblySystem,
+                label: 'C · Híbrido',
+                icon: <ShieldPlus className="w-3 h-3 shrink-0" />,
+              },
+            ] as const
+          ).map((opt) => {
+            const active = params.assemblySystem === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onSelectAssemblySystem(opt.id)}
+                className={`px-2 py-1.5 rounded-[7px] border text-[11px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[#0F172A] border-[#0F172A] text-white'
+                    : 'bg-white border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#0F172A] hover:border-[rgba(15,23,42,0.24)]'
+                }`}
+              >
+                <span className={active ? 'text-[#7DD3FC]' : 'text-[#64748B]'}>{opt.icon}</span>
+                <span className="truncate">{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {showSystemCards && (
-        <div className="max-h-72 overflow-y-auto shrink-0">
-          <AssemblySystemSelector
-            value={params.assemblySystem}
-            onChange={onSelectAssemblySystem}
-          />
+        <div className="max-h-72 overflow-y-auto shrink-0 border-b border-[rgba(15,23,42,0.08)]">
+          <AssemblySystemSelector value={params.assemblySystem} onChange={onSelectAssemblySystem} />
         </div>
       )}
 
-      {/* 8-tab technical selector */}
-      <div className="grid grid-cols-4 gap-px bg-[rgba(148,163,184,0.12)] border-b border-[rgba(148,163,184,0.18)] shrink-0">
-        {TABS.map((tab) => {
-          const active = tab.id === activeTab;
+      {/* Contextual editing cue when a component is selected */}
+      {selectedComponent && (
+        <div className="px-3 py-1.5 bg-[#EFF6FF] border-b border-[#BFDBFE]/80 text-[11px] text-[#0B5CAD] flex items-center justify-between gap-2 shrink-0">
+          <span className="truncate">
+            Editando:{' '}
+            <strong className="font-semibold">
+              {COMPONENT_LABELS[selectedComponent] ?? selectedComponent}
+            </strong>
+          </span>
+        </div>
+      )}
+
+      {/* 5 clean underline design tabs */}
+      <div
+        role="tablist"
+        aria-label="Propiedades del diseño"
+        className="flex items-center border-b border-[rgba(15,23,42,0.09)] px-1 bg-white shrink-0 overflow-x-auto no-scrollbar"
+      >
+        {DESIGN_TABS.map((tab) => {
+          const active = tab.id === activeTab || (tab.id === 'led' && activeTab === 'proteccion');
           return (
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => onTabChange(tab.id)}
-              className={`relative py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-medium transition-colors cursor-pointer ${
+              className={`relative flex-1 min-w-0 py-2.5 px-1.5 text-[11.5px] whitespace-nowrap transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#182240] text-[#F8FAFC]'
-                  : 'bg-[#121A33]/92 text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
+                  ? 'font-semibold text-[#0F172A]'
+                  : 'font-medium text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              <span className={active ? 'text-[#38BDF8]' : ''}>{tab.icon}</span>
-              <span className="truncate max-w-full">{tab.label}</span>
-              {active && <span className="absolute bottom-0 left-0 right-0 h-[2px] mp-gradient-bar" />}
+              {tab.label}
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-1 right-1 h-[2px] bg-[#0B5CAD]"
+                />
+              )}
             </button>
           );
         })}
       </div>
 
+      {/* Legacy secondary tab strip notice */}
+      {isLegacySecondaryTab && activeTab !== 'proteccion' && (
+        <div className="px-3 py-2 bg-[#F8FAFC] border-b border-[rgba(15,23,42,0.08)] flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-[#475569] font-medium">
+            {activeTab === 'material' ? 'Perfil y material FDM' : 'Validación y exportación'}
+          </span>
+          {onOpenManufacturing && (
+            <button
+              type="button"
+              onClick={onOpenManufacturing}
+              className="text-[#0B5CAD] font-semibold hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <span>Abrir Fabricación</span>
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Tab content */}
-      <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5">
+      <div className="flex-1 overflow-y-auto px-3.5 py-3 flex flex-col gap-2.5">
         {activeTab === 'geometria' && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Parámetros Generales
+          <div className="flex flex-col gap-2.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              Dimensiones generales
             </h2>
 
-            <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Modo de escala</label>
+            <div className="flex flex-col gap-1 pb-2 border-b border-[rgba(15,23,42,0.07)]">
+              <label className="text-[11.5px] font-medium text-[#334155]">Modo de escala</label>
               <select
                 value={params.scaleMode}
                 onChange={(e) =>
                   onUpdateParams({ scaleMode: e.target.value as 'targetHeight' | 'native' })
                 }
-                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
+                className={SELECT_CLS}
               >
                 <option value="targetHeight">Altura de referencia (proporcional)</option>
                 <option value="native">Escala 1:1 directa del DXF</option>
@@ -257,9 +320,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ totalDepthMm: v })}
             />
 
-            <div className="flex items-center justify-between text-[11px] py-1.5 px-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)]">
-              <span className="text-[#8e9aad]">Profundidad útil cavidad</span>
-              <span className="font-mono text-[#38BDF8]">
+            <div className="flex items-center justify-between text-[11.5px] py-2 px-2.5 rounded-[7px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.08)]">
+              <span className="text-[#475569]">Profundidad útil cavidad</span>
+              <span className="font-mono font-semibold tabular-nums text-[#0B5CAD]">
                 {(generated?.cavityDepthMm ?? 0).toFixed(1)} mm
               </span>
             </div>
@@ -287,9 +350,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         )}
 
         {activeTab === 'paredes' && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Paredes y Contornos
+          <div className="flex flex-col gap-2.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              Paredes y contornos
             </h2>
 
             <NumericField
@@ -321,16 +384,17 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ extrusionWidthMm: v })}
             />
 
-            <div className="p-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)] text-[10px] font-mono text-[#9fb0c7] flex flex-col gap-0.5">
+            <div className="p-2.5 rounded-[8px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.08)] text-[11px] font-mono tabular-nums text-[#475569] flex flex-col gap-1">
               <div className="flex justify-between">
-                <span>Pared / extrusión:</span>
-                <span className="text-[#F8FAFC]">
-                  {(params.wallThicknessMm / Math.max(0.2, params.extrusionWidthMm)).toFixed(1)} líneas
+                <span>Pared / extrusión</span>
+                <span className="font-semibold text-[#0F172A]">
+                  {(params.wallThicknessMm / Math.max(0.2, params.extrusionWidthMm)).toFixed(1)}{' '}
+                  líneas
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Pared mín. tras cavidad:</span>
-                <span className="text-[#F8FAFC]">
+                <span>Pared mín. tras cavidad</span>
+                <span className="font-semibold text-[#0F172A]">
                   {Math.max(0, params.wallThicknessMm - params.snapPocketDepthMm).toFixed(2)} mm
                 </span>
               </div>
@@ -339,13 +403,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         )}
 
         {activeTab === 'base' && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
+          <div className="flex flex-col gap-2.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
               {params.assemblySystem === 'hybrid'
-                ? 'Base: Guiado + Snap-Fit + Seguridad'
+                ? 'Base · Guiado, Snap-Fit y seguridad'
                 : isSnapLike
-                  ? 'Base: Guiado + Snap-Fit Ahusado'
-                  : 'Base: Encastre y Tornillos'}
+                  ? 'Base · Guiado y Snap-Fit ahusado'
+                  : 'Base · Encastre y tornillos'}
             </h2>
 
             <NumericField
@@ -358,16 +422,15 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ baseThicknessMm: v })}
             />
 
-            {/* Stepped perimeter guide (for Snap-Fit & Hybrid) */}
             {isSnapLike && (
-              <div className="p-2 rounded bg-[#101822] border border-[#243448] flex flex-col gap-1.5">
-                <label className="flex items-center justify-between text-[10.5px] font-semibold text-[#7dd3fc] cursor-pointer">
+              <div className={SECTION_BOX_CLS}>
+                <label className="flex items-center justify-between text-[11.5px] font-semibold text-[#0F172A] cursor-pointer">
                   <span>Guiado escalonado (machihembrado)</span>
                   <input
                     type="checkbox"
                     checked={params.guideEnabled}
                     onChange={(e) => onUpdateParams({ guideEnabled: e.target.checked })}
-                    className="accent-[#38bdf8]"
+                    className="accent-[#0B5CAD]"
                   />
                 </label>
                 {params.guideEnabled && (
@@ -417,25 +480,24 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             )}
 
-            {/* Snap-Fit tabs controls */}
             {isSnapLike && (
-              <div className="p-2 rounded bg-[#0f1f24] border border-[#1d3f47] flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-[10px] font-semibold text-[#67e8f9]">
+              <div className={SECTION_BOX_CLS}>
+                <div className="flex items-center justify-between text-[11.5px] font-semibold text-[#0F172A]">
                   <span>Pestañas Snap-Fit ahusadas</span>
-                  <span className="font-mono">
-                    {generated?.snapTabs.length ?? 0}/{params.snapTabCount} uds.
+                  <span className="font-mono text-[11px] tabular-nums text-[#0B5CAD]">
+                    {generated?.snapTabs.length ?? 0}/{params.snapTabCount}
                   </span>
                 </div>
                 {generated && generated.snapTabs.length > 0 && (
-                  <div className="flex justify-between font-mono text-[9.5px] text-[#cbd5e1]">
-                    <span>ε ef. / FS:</span>
+                  <div className="flex justify-between font-mono text-[10.5px] tabular-nums text-[#475569] pb-1 border-b border-[rgba(15,23,42,0.07)]">
+                    <span>ε ef. / FS</span>
                     <span
                       className={
                         generated.snapTabs[0].safetyFactor >= params.safetyFactorTarget
-                          ? 'text-emerald-300'
+                          ? 'font-semibold text-[#0F766E]'
                           : generated.snapTabs[0].safetyFactor >= 1.0
-                            ? 'text-amber-300'
-                            : 'text-rose-400'
+                            ? 'font-semibold text-[#B45309]'
+                            : 'font-semibold text-[#BE123C]'
                       }
                     >
                       {generated.snapTabs[0].effectiveStrainPercent.toFixed(2)}% · FS{' '}
@@ -555,9 +617,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   onChange={(v) => onUpdateParams({ snapCornerDistanceMm: v })}
                 />
 
-                {/* Release / disassembly controls */}
-                <div className="pt-1.5 mt-1 border-t border-[#1e3d44] flex flex-col gap-1.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-300">
+                <div className="pt-2 mt-1 border-t border-[rgba(15,23,42,0.08)] flex flex-col gap-1.5">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#BE123C]">
                     Acceso de liberación / desmontaje
                   </span>
                   <NumericField
@@ -576,7 +637,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     step={0.1}
                     onChange={(v) => onUpdateParams({ releaseSlotDepthMm: v })}
                   />
-                  <label className="flex items-start justify-between gap-2 text-[10px] text-[#f4b6c2] cursor-pointer">
+                  <label className="flex items-start justify-between gap-2 text-[11px] text-[#475569] cursor-pointer">
                     <span>
                       Permitir ventanas externas visibles (perfora la pared lateral exterior)
                     </span>
@@ -586,20 +647,19 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       onChange={(e) =>
                         onUpdateParams({ allowExternalReleaseWindows: e.target.checked })
                       }
-                      className="accent-rose-500 mt-0.5 shrink-0"
+                      className="accent-[#BE123C] mt-0.5 shrink-0"
                     />
                   </label>
                 </div>
               </div>
             )}
 
-            {/* Screwed interlock & fasteners (Option A & Option C Hybrid) */}
             {isScrewedLike && (
-              <div className="p-2 rounded bg-[#141923] border border-[#2a3345] flex flex-col gap-1.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
+              <div className={SECTION_BOX_CLS}>
+                <span className="text-[11.5px] font-semibold text-[#0F172A]">
                   {params.assemblySystem === 'hybrid'
-                    ? 'Tornillos de seguridad (Bloqueo Híbrido)'
-                    : 'Encastre perimetral y Tornillería'}
+                    ? 'Tornillos de seguridad (Bloqueo híbrido)'
+                    : 'Encastre perimetral y tornillería'}
                 </span>
 
                 {params.assemblySystem === 'mixed-screws' && (
@@ -628,14 +688,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       step={0.05}
                       onChange={(v) => onUpdateParams({ interlockClearanceMm: v })}
                     />
-                    <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
-                      <label className="text-[10.5px] text-[#b8c2d0]">Sistema de fijación</label>
+                    <div className="flex flex-col gap-1 py-1">
+                      <label className="text-[11px] text-[#475569]">Sistema de fijación</label>
                       <select
                         value={params.fasteningMode}
                         onChange={(e) =>
                           onUpdateParams({ fasteningMode: e.target.value as FasteningMode })
                         }
-                        className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
+                        className={SELECT_CLS}
                       >
                         <option value="radial-perimeter">Perimetral al encastre</option>
                         <option value="axial-rear">Axial posterior</option>
@@ -645,7 +705,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 )}
 
                 <div className="flex flex-col gap-1 py-1">
-                  <label className="text-[10.5px] text-[#b8c2d0]">Tornillo normalizado</label>
+                  <label className="text-[11px] text-[#475569]">Tornillo normalizado</label>
                   <select
                     value={params.screwStandard}
                     onChange={(e) => {
@@ -664,7 +724,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                         });
                       }
                     }}
-                    className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
+                    className={SELECT_CLS}
                   >
                     <option value="M2.5">M2.5 (Estándar mini)</option>
                     <option value="M3">M3 (Recomendado)</option>
@@ -673,7 +733,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   </select>
                 </div>
 
-                <label className="flex items-center justify-between py-1 text-[10.5px] text-[#c3cddb] cursor-pointer">
+                <label className="flex items-center justify-between py-1 text-[11.5px] text-[#334155] cursor-pointer">
                   <span>Inserto térmico</span>
                   <input
                     type="checkbox"
@@ -681,7 +741,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     onChange={(e) => {
                       const checked = e.target.checked;
                       const preset =
-                        params.screwStandard !== 'custom' ? SCREW_PRESETS[params.screwStandard] : null;
+                        params.screwStandard !== 'custom'
+                          ? SCREW_PRESETS[params.screwStandard]
+                          : null;
                       onUpdateParams({
                         useHeatSetInserts: checked,
                         ...(preset
@@ -693,7 +755,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                           : {}),
                       });
                     }}
-                    className="accent-[#38BDF8]"
+                    className="accent-[#0B5CAD]"
                   />
                 </label>
 
@@ -748,12 +810,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             )}
 
-            <div className="flex flex-col gap-1 py-1 border-t border-[rgba(148,163,184,0.14)]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Zona salida de cable</label>
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-[rgba(15,23,42,0.08)]">
+              <label className="text-[11.5px] font-medium text-[#334155]">
+                Zona salida de cable
+              </label>
               <select
                 value={params.cableExitZone}
                 onChange={(e) => onUpdateParams({ cableExitZone: e.target.value as CableExitZone })}
-                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
+                className={SELECT_CLS}
               >
                 <option value="bottom">Inferior (recomendado)</option>
                 <option value="center">Centro</option>
@@ -775,13 +839,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         )}
 
         {activeTab === 'acrilico' && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Acrílico Frontal y Retención
+          <div className="flex flex-col gap-2.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+              Acrílico frontal y retención
             </h2>
 
-            <div className="flex flex-col gap-1 p-2 rounded bg-[#10201a] border border-emerald-800/40">
-              <label className="text-[10.5px] font-semibold text-emerald-300">
+            <div className="flex flex-col gap-1.5 p-2.5 rounded-[8px] bg-[#F0FDFA] border border-[#0F766E]/25">
+              <label className="text-[11.5px] font-semibold text-[#0F766E]">
                 Mecanismo de retención del acrílico
               </label>
               <select
@@ -789,7 +853,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onChange={(e) =>
                   onUpdateParams({ acrylicRetentionMode: e.target.value as AcrylicRetentionMode })
                 }
-                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
+                className={SELECT_CLS}
               >
                 <option value="none-step-only">Solo escalón (clásico / Opción A)</option>
                 <option value="retaining-frame">
@@ -802,7 +866,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   Clips elásticos integrados en cuerpo (eje Z)
                 </option>
               </select>
-              <p className="text-[9.5px] text-[#9ec7b6] leading-snug">
+              <p className="text-[11px] text-[#115E59] leading-snug">
                 {params.acrylicRetentionMode === 'retaining-frame'
                   ? 'Pieza independiente impresa plana en XY: evita delaminación Z y conserva intacta la pared exterior.'
                   : params.acrylicRetentionMode === 'segmented-retainers'
@@ -864,8 +928,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             />
 
             {params.acrylicRetentionMode !== 'none-step-only' && (
-              <div className="mt-1 pt-2 border-t border-[#262c36] flex flex-col gap-1.5">
-                <h3 className="text-[10px] font-semibold uppercase tracking-wider text-[#fbbf24]">
+              <div className="mt-1 pt-2.5 border-t border-[rgba(15,23,42,0.08)] flex flex-col gap-2">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
                   Parámetros de retenedores ({generated?.acrylicRetainers.length ?? 0} uds.)
                 </h3>
                 <NumericField
@@ -929,19 +993,278 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             )}
 
             {generated && (
-              <div className="p-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)] text-[10px] font-mono flex flex-col gap-0.5 text-[#9aa6b8]">
+              <div className="p-2.5 rounded-[8px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.08)] text-[11px] font-mono tabular-nums flex flex-col gap-1 text-[#475569]">
                 <div className="flex justify-between">
-                  <span>Área acrílico:</span>
-                  <span className="text-[#F8FAFC]">{generated.acrylicAreaMm2.toFixed(1)} mm²</span>
+                  <span>Área acrílico</span>
+                  <span className="font-semibold text-[#0F172A]">
+                    {generated.acrylicAreaMm2.toFixed(1)} mm²
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Superficie apoyo:</span>
-                  <span className="text-[#F8FAFC]">
+                  <span>Superficie apoyo</span>
+                  <span className="font-semibold text-[#0F172A]">
                     {generated.acrylicSupportAreaMm2.toFixed(1)} mm²
                   </span>
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {(activeTab === 'led' || activeTab === 'proteccion') && (
+          <div className="flex flex-col gap-2.5">
+            {activeTab === 'led' && (
+              <>
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  Módulos LED y alimentación
+                </h2>
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const p = LED_MODULE_PRESETS.find((x) => x.id === e.target.value);
+                    if (p) {
+                      onUpdateParams({
+                        ledLengthMm: p.ledLengthMm,
+                        ledWidthMm: p.ledWidthMm,
+                        ledHeightMm: p.ledHeightMm,
+                        ledPitchMm: p.ledPitchMm,
+                        ledVoltageV: p.ledVoltageV,
+                        ledPowerW: p.ledPowerW,
+                      });
+                    }
+                  }}
+                  className={SELECT_CLS}
+                >
+                  <option value="" disabled>
+                    Aplicar módulo comercial...
+                  </option>
+                  {LED_MODULE_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+
+                <NumericField
+                  label="Largo del módulo"
+                  value={params.ledLengthMm}
+                  min={6}
+                  max={100}
+                  step={1}
+                  onChange={(v) => onUpdateParams({ ledLengthMm: v })}
+                />
+                <NumericField
+                  label="Ancho del módulo"
+                  value={params.ledWidthMm}
+                  min={4}
+                  max={40}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ ledWidthMm: v })}
+                />
+                <NumericField
+                  label="Altura del módulo"
+                  value={params.ledHeightMm}
+                  min={2}
+                  max={20}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ ledHeightMm: v })}
+                />
+                <NumericField
+                  label="Separación mínima"
+                  value={params.ledMinSpacingMm}
+                  min={1}
+                  max={30}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ ledMinSpacingMm: v })}
+                />
+                <NumericField
+                  label="Margen a paredes"
+                  value={params.ledWallMarginMm}
+                  min={0.5}
+                  max={20}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ ledWallMarginMm: v })}
+                />
+                <NumericField
+                  label="Paso entre centros"
+                  value={params.ledPitchMm}
+                  min={8}
+                  max={120}
+                  step={2}
+                  slider
+                  onChange={(v) => onUpdateParams({ ledPitchMm: v })}
+                />
+                <select
+                  value={params.ledOrientation}
+                  onChange={(e) =>
+                    onUpdateParams({ ledOrientation: e.target.value as LedOrientation })
+                  }
+                  className={SELECT_CLS}
+                >
+                  <option value="auto">Automática multi-ángulo</option>
+                  <option value="horizontal">Solo horizontal (0°)</option>
+                  <option value="vertical">Solo vertical (90°)</option>
+                </select>
+                <NumericField
+                  label="Perforación fijación (0 = adh.)"
+                  value={params.ledMountHoleDiameterMm}
+                  min={0}
+                  max={6}
+                  step={0.5}
+                  onChange={(v) => onUpdateParams({ ledMountHoleDiameterMm: v })}
+                />
+                <NumericField
+                  label="Tensión nominal"
+                  value={params.ledVoltageV}
+                  unit="V"
+                  min={5}
+                  max={24}
+                  step={1}
+                  onChange={(v) => onUpdateParams({ ledVoltageV: v })}
+                />
+                <NumericField
+                  label="Potencia unitaria"
+                  value={params.ledPowerW}
+                  unit="W"
+                  min={0.05}
+                  max={10}
+                  step={0.05}
+                  onChange={(v) => onUpdateParams({ ledPowerW: v })}
+                />
+
+                <div className="p-2.5 rounded-[8px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.08)] flex flex-col gap-1 text-[11px] font-mono tabular-nums text-[#475569]">
+                  <div className="flex items-center gap-1.5 text-[#0B5CAD] font-sans font-semibold mb-0.5 text-[11.5px]">
+                    <Cpu className="w-3.5 h-3.5" />
+                    <span>Cálculo eléctrico</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Módulos</span>
+                    <span className="font-semibold text-[#0F172A]">
+                      {generated?.leds.length ?? 0} uds.
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Potencia total</span>
+                    <span className="font-semibold text-[#0F172A]">
+                      {(generated?.ledTotalPowerW ?? 0).toFixed(2)} W
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Corriente ({params.ledVoltageV}V)</span>
+                    <span className="font-semibold text-[#0F172A]">
+                      {(generated?.ledTotalCurrentA ?? 0).toFixed(2)} A
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Collapsible / direct Sellado y Protección Ambiental section */}
+            <div className="pt-2 border-t border-[rgba(15,23,42,0.09)] flex flex-col gap-2">
+              {activeTab === 'led' ? (
+                <button
+                  type="button"
+                  onClick={() => setShowProtectionInLed((v) => !v)}
+                  className="flex items-center justify-between text-[11.5px] font-semibold text-[#334155] hover:text-[#0F172A] py-1 cursor-pointer"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Droplets className="w-3.5 h-3.5 text-[#0F766E]" />
+                    <span>Sellado y protección ambiental</span>
+                  </span>
+                  {showProtectionInLed ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              ) : (
+                <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  Sellado y protección ambiental
+                </h2>
+              )}
+
+              {(activeTab === 'proteccion' || showProtectionInLed) && (
+                <div className="flex flex-col gap-2">
+                  <div className="p-2.5 rounded-[8px] bg-[#FFFBEB] border border-[#B45309]/25 text-[#92400E] text-[11px] leading-snug">
+                    Medidas constructivas pasivas contra polvo, luz parásita y condensación.{' '}
+                    <strong>NO equivale a certificación IP65/IP67.</strong>
+                  </div>
+
+                  <div className="flex flex-col gap-1 py-1">
+                    <label className="text-[11.5px] font-medium text-[#334155]">
+                      Ambiente de instalación
+                    </label>
+                    <select
+                      value={params.environmentMode}
+                      onChange={(e) =>
+                        onUpdateParams({
+                          environmentMode: e.target.value as EnvironmentProtectionMode,
+                        })
+                      }
+                      className={SELECT_CLS}
+                    >
+                      <option value="interior">Interior (seco)</option>
+                      <option value="exterior-protected">Exterior protegido (bajo techo)</option>
+                      <option value="exterior-rain">Exterior expuesto a lluvia</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col gap-1 py-1">
+                    <label className="text-[11.5px] font-medium text-[#334155]">
+                      Junta perimetral en base
+                    </label>
+                    <select
+                      value={params.gasketType}
+                      onChange={(e) =>
+                        onUpdateParams({ gasketType: e.target.value as GasketType })
+                      }
+                      className={SELECT_CLS}
+                    >
+                      <option value="none">Sin junta</option>
+                      <option value="eva-foam">Burlete / espuma EVA</option>
+                      <option value="silicone-cord">Cordón de silicona</option>
+                    </select>
+                  </div>
+
+                  <NumericField
+                    label="Solape / laberinto de sellado"
+                    value={params.sealLapHeightMm}
+                    min={0}
+                    max={4.0}
+                    step={0.2}
+                    onChange={(v) => onUpdateParams({ sealLapHeightMm: v })}
+                  />
+                  <NumericField
+                    label="Profundidad ranura de junta"
+                    value={params.sealGasketGrooveMm}
+                    min={0.5}
+                    max={3.0}
+                    step={0.1}
+                    onChange={(v) => onUpdateParams({ sealGasketGrooveMm: v })}
+                  />
+                  <NumericField
+                    label="Drenajes inferiores (lluvia)"
+                    value={params.drainageSlotCount}
+                    unit="uds"
+                    min={0}
+                    max={8}
+                    step={1}
+                    disabled={params.environmentMode !== 'exterior-rain'}
+                    onChange={(v) => onUpdateParams({ drainageSlotCount: Math.round(v) })}
+                  />
+                  <NumericField
+                    label="Ventilación superior (lluvia)"
+                    value={params.ventilationSlotCount}
+                    unit="uds"
+                    min={0}
+                    max={6}
+                    step={1}
+                    disabled={params.environmentMode !== 'exterior-rain'}
+                    onChange={(v) => onUpdateParams({ ventilationSlotCount: Math.round(v) })}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -956,228 +1279,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           />
         )}
 
-        {activeTab === 'proteccion' && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Sellado y Protección Ambiental
-            </h2>
-
-            <div className="p-2 rounded bg-amber-950/35 border border-amber-700/50 text-amber-200 text-[10px] leading-snug">
-              Medidas constructivas pasivas contra polvo, luz parásita y condensación.{' '}
-              <strong>NO equivale a certificación IP65/IP67.</strong>
-            </div>
-
-            <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Ambiente de instalación</label>
-              <select
-                value={params.environmentMode}
-                onChange={(e) =>
-                  onUpdateParams({ environmentMode: e.target.value as EnvironmentProtectionMode })
-                }
-                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
-              >
-                <option value="interior">Interior (seco)</option>
-                <option value="exterior-protected">Exterior protegido (bajo techo)</option>
-                <option value="exterior-rain">Exterior expuesto a lluvia</option>
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Junta perimetral en base</label>
-              <select
-                value={params.gasketType}
-                onChange={(e) => onUpdateParams({ gasketType: e.target.value as GasketType })}
-                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
-              >
-                <option value="none">Sin junta</option>
-                <option value="eva-foam">Burlete / espuma EVA</option>
-                <option value="silicone-cord">Cordón de silicona</option>
-              </select>
-            </div>
-
-            <NumericField
-              label="Solape / laberinto de sellado"
-              value={params.sealLapHeightMm}
-              min={0}
-              max={4.0}
-              step={0.2}
-              onChange={(v) => onUpdateParams({ sealLapHeightMm: v })}
-            />
-            <NumericField
-              label="Profundidad ranura de junta"
-              value={params.sealGasketGrooveMm}
-              min={0.5}
-              max={3.0}
-              step={0.1}
-              onChange={(v) => onUpdateParams({ sealGasketGrooveMm: v })}
-            />
-            <NumericField
-              label="Drenajes inferiores (lluvia)"
-              value={params.drainageSlotCount}
-              unit="uds"
-              min={0}
-              max={8}
-              step={1}
-              disabled={params.environmentMode !== 'exterior-rain'}
-              onChange={(v) => onUpdateParams({ drainageSlotCount: Math.round(v) })}
-            />
-            <NumericField
-              label="Ventilación superior (lluvia)"
-              value={params.ventilationSlotCount}
-              unit="uds"
-              min={0}
-              max={6}
-              step={1}
-              disabled={params.environmentMode !== 'exterior-rain'}
-              onChange={(v) => onUpdateParams({ ventilationSlotCount: Math.round(v) })}
-            />
-          </div>
-        )}
-
-        {activeTab === 'led' && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Módulos LED y Alimentación
-            </h2>
-            <select
-              value=""
-              onChange={(e) => {
-                const p = LED_MODULE_PRESETS.find((x) => x.id === e.target.value);
-                if (p) {
-                  onUpdateParams({
-                    ledLengthMm: p.ledLengthMm,
-                    ledWidthMm: p.ledWidthMm,
-                    ledHeightMm: p.ledHeightMm,
-                    ledPitchMm: p.ledPitchMm,
-                    ledVoltageV: p.ledVoltageV,
-                    ledPowerW: p.ledPowerW,
-                  });
-                }
-              }}
-              className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
-            >
-              <option value="" disabled>
-                Aplicar módulo comercial...
-              </option>
-              {LED_MODULE_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-
-            <NumericField
-              label="Largo del módulo"
-              value={params.ledLengthMm}
-              min={6}
-              max={100}
-              step={1}
-              onChange={(v) => onUpdateParams({ ledLengthMm: v })}
-            />
-            <NumericField
-              label="Ancho del módulo"
-              value={params.ledWidthMm}
-              min={4}
-              max={40}
-              step={0.5}
-              onChange={(v) => onUpdateParams({ ledWidthMm: v })}
-            />
-            <NumericField
-              label="Altura del módulo"
-              value={params.ledHeightMm}
-              min={2}
-              max={20}
-              step={0.5}
-              onChange={(v) => onUpdateParams({ ledHeightMm: v })}
-            />
-            <NumericField
-              label="Separación mínima"
-              value={params.ledMinSpacingMm}
-              min={1}
-              max={30}
-              step={0.5}
-              onChange={(v) => onUpdateParams({ ledMinSpacingMm: v })}
-            />
-            <NumericField
-              label="Margen a paredes"
-              value={params.ledWallMarginMm}
-              min={0.5}
-              max={20}
-              step={0.5}
-              onChange={(v) => onUpdateParams({ ledWallMarginMm: v })}
-            />
-            <NumericField
-              label="Paso entre centros"
-              value={params.ledPitchMm}
-              min={8}
-              max={120}
-              step={2}
-              slider
-              onChange={(v) => onUpdateParams({ ledPitchMm: v })}
-            />
-            <select
-              value={params.ledOrientation}
-              onChange={(e) => onUpdateParams({ ledOrientation: e.target.value as LedOrientation })}
-              className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
-            >
-              <option value="auto">Automática multi-ángulo</option>
-              <option value="horizontal">Solo horizontal (0°)</option>
-              <option value="vertical">Solo vertical (90°)</option>
-            </select>
-            <NumericField
-              label="Perforación fijación (0 = adh.)"
-              value={params.ledMountHoleDiameterMm}
-              min={0}
-              max={6}
-              step={0.5}
-              onChange={(v) => onUpdateParams({ ledMountHoleDiameterMm: v })}
-            />
-            <NumericField
-              label="Tensión nominal"
-              value={params.ledVoltageV}
-              unit="V"
-              min={5}
-              max={24}
-              step={1}
-              onChange={(v) => onUpdateParams({ ledVoltageV: v })}
-            />
-            <NumericField
-              label="Potencia unitaria"
-              value={params.ledPowerW}
-              unit="W"
-              min={0.05}
-              max={10}
-              step={0.05}
-              onChange={(v) => onUpdateParams({ ledPowerW: v })}
-            />
-
-            <div className="p-2.5 rounded bg-[#0B1020] border border-[#263142] flex flex-col gap-0.5 text-[10px] font-mono text-[#b4c0d0]">
-              <div className="flex items-center gap-1.5 text-[#38BDF8] font-sans font-semibold mb-0.5 text-[10.5px]">
-                <Cpu className="w-3.5 h-3.5" />
-                <span>Cálculo eléctrico</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Módulos:</span>
-                <span className="text-white">{generated?.leds.length ?? 0} uds.</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Potencia total:</span>
-                <span className="text-white">{(generated?.ledTotalPowerW ?? 0).toFixed(2)} W</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Corriente ({params.ledVoltageV}V):</span>
-                <span className="text-white">{(generated?.ledTotalCurrentA ?? 0).toFixed(2)} A</span>
-              </div>
-            </div>
-          </div>
-        )}
-
         {activeTab === 'exportacion' && (
           <div className="flex flex-col gap-3">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Validación 3 Niveles y Exportación
-            </h2>
-
             {generated ? (
               <ValidationPanel
                 issues={generated.validationIssues}
@@ -1188,7 +1291,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 distributionDiagnostics={generated.distributionDiagnostics}
               />
             ) : (
-              <div className="p-3 rounded bg-[#0B1020] border border-[#252b35] text-[11px] text-[#94A3B8]">
+              <div className="p-3 rounded-[8px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.08)] text-[11.5px] text-[#64748B]">
                 Importa un archivo DXF para generar y validar las piezas.
               </div>
             )}
@@ -1213,6 +1316,20 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           </div>
         )}
       </div>
+
+      {/* Subtle footer shortcut to dedicated Manufacturing studio */}
+      {onOpenManufacturing && !isLegacySecondaryTab && (
+        <div className="px-3.5 py-2.5 bg-[#F8FAFC] border-t border-[rgba(15,23,42,0.08)] shrink-0">
+          <button
+            type="button"
+            onClick={onOpenManufacturing}
+            className="w-full h-8 px-3 rounded-[8px] border border-[rgba(15,23,42,0.12)] bg-white hover:bg-[#EEF0F4] text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between cursor-pointer transition-colors"
+          >
+            <span className="truncate">Impresora, validación y exportación</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
+          </button>
+        </div>
+      )}
     </aside>
   );
 };

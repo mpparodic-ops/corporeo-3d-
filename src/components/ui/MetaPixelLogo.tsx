@@ -1,26 +1,25 @@
 import React from 'react';
 
 interface MetaPixelLogoProps {
-  /** Compact inline mode for header bars, vertical badge mode for empty/splash states */
   variant?: 'inline' | 'badge';
   size?: 'sm' | 'md' | 'lg';
+  tone?: 'light' | 'dark';
   showTagline?: boolean;
   appLabel?: string;
 }
 
 /**
- * Brand icon "MP" for META PIXEL using the user's official 3D isometric
- * luminous channel-letter monogram with transparent background.
+ * Brand icon "MP" for META PIXEL using the official 3D isometric monogram asset.
  */
 export const MetaPixelMark: React.FC<{ className?: string; idSuffix?: string }> = ({
-  className = 'w-8 h-8',
+  className = 'w-7 h-7',
 }) => {
   return (
     <img
       src="/assets/aistudio/icon_45a4eb5c.png"
       alt="META PIXEL"
       draggable={false}
-      className={`${className} object-contain shrink-0 drop-shadow-[0_2px_10px_rgba(123,97,255,0.38)] select-none`}
+      className={`${className} object-contain shrink-0 select-none`}
     />
   );
 };
@@ -28,26 +27,29 @@ export const MetaPixelMark: React.FC<{ className?: string; idSuffix?: string }> 
 export const MetaPixelLogo: React.FC<MetaPixelLogoProps> = ({
   variant = 'inline',
   size = 'md',
+  tone = 'light',
   showTagline = false,
   appLabel,
 }) => {
+  const isDark = tone === 'dark';
+  const titleCls = isDark ? 'text-white' : 'text-[#0F172A]';
+  const subCls = isDark ? 'text-[#94A3B8]' : 'text-[#64748B]';
+
   if (variant === 'badge') {
-    const iconSize = size === 'lg' ? 'w-20 h-20' : size === 'sm' ? 'w-12 h-12' : 'w-16 h-16';
+    const iconSize = size === 'lg' ? 'w-16 h-16' : size === 'sm' ? 'w-10 h-10' : 'w-12 h-12';
     return (
       <div className="flex flex-col items-center text-center select-none gap-2">
         <MetaPixelMark className={iconSize} idSuffix={`badge-${size}`} />
         <div className="flex flex-col items-center gap-0.5">
-          <div className="text-[16px] font-bold tracking-[0.22em] text-[#F8FAFC] leading-none">
-            META <span className="mp-gradient-text">PIXEL</span>
+          <div className={`text-[15px] font-bold tracking-[0.14em] leading-none ${titleCls}`}>
+            META PIXEL
           </div>
-          {showTagline && (
-            <span className="font-mono text-[9.5px] tracking-[0.14em] text-[#94A3B8] mt-1">
-              // DESIGN // BRANDING // TECHNOLOGY // AI
-            </span>
-          )}
           {appLabel && (
-            <span className="mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono text-[#CBD5E1] bg-[#182240]/80 border border-[rgba(148,163,184,0.2)]">
-              {appLabel}
+            <span className={`text-[11px] font-medium mt-1 ${subCls}`}>{appLabel}</span>
+          )}
+          {showTagline && (
+            <span className={`text-[10px] tracking-[0.06em] mt-0.5 ${subCls}`}>
+              Diseño · Branding · Tecnología · Fabricación
             </span>
           )}
         </div>
@@ -58,23 +60,16 @@ export const MetaPixelLogo: React.FC<MetaPixelLogoProps> = ({
   return (
     <div className="flex items-center gap-2 shrink-0 select-none">
       <MetaPixelMark
-        className={size === 'sm' ? 'w-8 h-8' : 'w-9 h-9'}
+        className={size === 'sm' ? 'w-7 h-7' : 'w-8 h-8'}
         idSuffix={`inline-${size}`}
       />
       <div className="flex flex-col justify-center leading-none">
-        <div className="flex items-center gap-2">
-          <span className="text-[13px] font-bold tracking-[0.16em] text-[#F8FAFC]">
-            META <span className="mp-gradient-text">PIXEL</span>
-          </span>
-          {appLabel && (
-            <span className="hidden md:inline-block px-1.5 py-0.5 rounded text-[9px] font-mono font-medium tracking-wider text-[#CBD5E1] bg-[#182240]/90 border border-[rgba(148,163,184,0.2)]">
-              {appLabel}
-            </span>
-          )}
-        </div>
+        <span className={`text-[13px] font-bold tracking-[0.08em] whitespace-nowrap ${titleCls}`}>
+          {appLabel ?? 'META PIXEL'}
+        </span>
         {showTagline && (
-          <span className="hidden xl:block font-mono text-[8.5px] tracking-[0.11em] text-[#94A3B8] mt-0.5">
-            // DESIGN // BRANDING // TECHNOLOGY // AI
+          <span className={`text-[10px] font-medium mt-0.5 whitespace-nowrap ${subCls}`}>
+            META PIXEL
           </span>
         )}
       </div>

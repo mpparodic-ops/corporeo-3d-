@@ -50,6 +50,15 @@ const MATERIAL_LABELS: Record<PrintMaterial, string> = {
   ABS: 'ABS (Alta temp. — cámara cerrada)',
 };
 
+const SELECT_CLS =
+  'w-full bg-white border border-[rgba(15,23,42,0.14)] rounded-[7px] px-2.5 py-1.5 text-[12px] text-[#0F172A] outline-none focus:border-[#0B5CAD]';
+
+const INPUT_CLS =
+  'w-full bg-white border border-[rgba(15,23,42,0.14)] rounded-[7px] px-2.5 py-1.5 text-[11.5px] text-[#0F172A] placeholder:text-[#94A3B8] outline-none focus:border-[#0B5CAD]';
+
+const CARD_CLS =
+  'p-3 rounded-[9px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.09)] flex flex-col gap-2';
+
 export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> = ({
   params,
   generated,
@@ -95,7 +104,9 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
     });
   };
 
-  const snapshotCurrentProfile = (base?: CombinedManufacturingProfile): CombinedManufacturingProfile => ({
+  const snapshotCurrentProfile = (
+    base?: CombinedManufacturingProfile
+  ): CombinedManufacturingProfile => ({
     id: base?.id ?? params.activeProfileId,
     name:
       base?.name ??
@@ -184,63 +195,64 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
   };
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3 text-[#0F172A]">
       <div className="flex items-center justify-between">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-          Configuración de Fabricación
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          Configuración de fabricación
         </h2>
-        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#1d2738] text-[#7DD3FC] border border-[#2f415d]">
-          {activeProfile?.calibratedPhysically ? 'CALIBRADO' : 'EST. INICIAL'}
+        <span
+          className={`text-[10.5px] font-medium ${
+            activeProfile?.calibratedPhysically ? 'text-[#0F766E]' : 'text-[#0B5CAD]'
+          }`}
+        >
+          {activeProfile?.calibratedPhysically ? 'Calibrado' : 'Est. inicial'}
         </span>
       </div>
 
       {feedback && (
-        <div className="px-2 py-1 rounded bg-emerald-950/60 border border-emerald-700/50 text-emerald-200 text-[10px]">
+        <div className="px-2.5 py-1.5 rounded-[7px] bg-[#F0FDFA] border border-[#0F766E]/25 text-[#0F766E] text-[11px]">
           {feedback}
         </div>
       )}
 
       {/* Printer + Filament Quick Select */}
-      <div className="p-2 rounded bg-[#10141b] border border-[#263041] flex flex-col gap-2">
+      <div className={CARD_CLS}>
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold uppercase tracking-wider text-[#7dd3fc]">
-            Impresora 3D
-          </label>
+          <label className="text-[11px] font-semibold text-[#334155]">Impresora 3D</label>
           <select
             value={params.printerModel}
             onChange={(e) =>
               applyComboForSelection(e.target.value as PrinterModelId, params.printMaterial)
             }
-            className="bg-[#151a23] border border-[#2f3b4f] rounded px-2 py-1.5 text-[11px] font-semibold text-white outline-none"
+            className={SELECT_CLS}
           >
             <option value="bambu-p1s">Bambu Lab P1S (CoreXY · 256×256×256 mm)</option>
             <option value="elegoo-neptune-4-plus">
               Elegoo Neptune 4 Plus (320×320×385 mm)
             </option>
-            <option value="custom">Impresora Personalizada</option>
+            <option value="custom">Impresora personalizada</option>
           </select>
         </div>
 
-        <div className="text-[9.5px] leading-snug text-[#94a3b8] bg-[#141922] rounded px-2 py-1.5 border border-[#232b38]">
-          <div className="font-mono text-[#cbd5e1]">
+        <div className="text-[10.5px] leading-snug text-[#475569] bg-white rounded-[7px] px-2.5 py-2 border border-[rgba(15,23,42,0.08)]">
+          <div className="font-mono tabular-nums text-[#0F172A] font-medium">
             {spec.kinematics} · {spec.bedWidthMm}×{spec.bedDepthMm}×{spec.maxPrintHeightMm} mm
           </div>
-          <div>{spec.enclosureLabel}</div>
-          <div className="opacity-75 mt-0.5">
-            Máx.: {spec.maxNozzleTempC}°C boquilla / {spec.maxBedTempC}°C cama · {spec.maxSpeedMmS} mm/s
+          <div className="mt-0.5">{spec.enclosureLabel}</div>
+          <div className="text-[#64748B] mt-0.5">
+            Máx.: {spec.maxNozzleTempC}°C boquilla / {spec.maxBedTempC}°C cama · {spec.maxSpeedMmS}{' '}
+            mm/s
           </div>
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold uppercase tracking-wider text-[#6ee7b7]">
-            Filamento
-          </label>
+          <label className="text-[11px] font-semibold text-[#334155]">Filamento</label>
           <select
             value={params.printMaterial}
             onChange={(e) =>
               applyComboForSelection(params.printerModel, e.target.value as PrintMaterial)
             }
-            className="bg-[#151a23] border border-[#2f3b4f] rounded px-2 py-1.5 text-[11px] font-semibold text-white outline-none"
+            className={SELECT_CLS}
           >
             {(Object.keys(MATERIAL_LABELS) as PrintMaterial[]).map((m) => (
               <option key={m} value={m}>
@@ -256,21 +268,21 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             value={params.filamentBrand}
             onChange={(e) => onUpdateParams({ filamentBrand: e.target.value })}
             placeholder="Marca / lote (ej. eSUN PLA+ Negro)"
-            className="bg-[#151a23] border border-[#2a3344] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
+            className={INPUT_CLS}
           />
           <input
             type="text"
             value={params.slicerProfileName}
             onChange={(e) => onUpdateParams({ slicerProfileName: e.target.value })}
             placeholder="Perfil de laminación de referencia"
-            className="bg-[#151a23] border border-[#2a3344] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
+            className={INPUT_CLS}
           />
         </div>
       </div>
 
       {/* Combined Profile CRUD */}
-      <div className="p-2 rounded bg-[#12151c] border border-[#262d3a] flex flex-col gap-1.5">
-        <label className="text-[10px] font-semibold uppercase tracking-wider text-[#9fb0c7]">
+      <div className={CARD_CLS}>
+        <label className="text-[11px] font-semibold text-[#334155]">
           Perfil combinado ({profiles.length})
         </label>
         <select
@@ -282,7 +294,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
               notify(`Perfil aplicado: ${found.name}`);
             }
           }}
-          className="bg-[#171c26] border border-[#2e384b] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
+          className={SELECT_CLS}
         >
           {profiles.map((p) => (
             <option key={p.id} value={p.id}>
@@ -298,7 +310,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             type="button"
             title="Guardar cambios en perfil actual"
             onClick={handleSaveCurrent}
-            className="py-1 rounded bg-[#1d2d45] hover:bg-[#273d5d] border border-[#34507a] text-[#7DD3FC] flex items-center justify-center cursor-pointer"
+            className="h-8 rounded-[7px] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#0B5CAD]/25 text-[#0B5CAD] flex items-center justify-center cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
           </button>
@@ -306,7 +318,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             type="button"
             title="Duplicar perfil"
             onClick={handleDuplicate}
-            className="py-1 rounded bg-[#1b2230] hover:bg-[#252f42] border border-[#313d52] text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+            className="h-8 rounded-[7px] bg-white hover:bg-[#EEF0F4] border border-[rgba(15,23,42,0.12)] text-[#334155] flex items-center justify-center cursor-pointer"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -314,7 +326,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             type="button"
             title={activeProfile?.isBuiltIn ? 'Restaurar fábrica' : 'Eliminar perfil'}
             onClick={handleDeleteOrReset}
-            className="py-1 rounded bg-[#1b2230] hover:bg-rose-950/60 border border-[#313d52] text-[#cbd5e1] hover:text-rose-300 flex items-center justify-center cursor-pointer"
+            className="h-8 rounded-[7px] bg-white hover:bg-[#FFF1F2] border border-[rgba(15,23,42,0.12)] text-[#475569] hover:text-[#BE123C] flex items-center justify-center cursor-pointer"
           >
             {activeProfile?.isBuiltIn ? (
               <RotateCcw className="w-3.5 h-3.5" />
@@ -326,7 +338,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             type="button"
             title="Exportar perfiles JSON"
             onClick={handleExportJson}
-            className="py-1 rounded bg-[#1b2230] hover:bg-[#252f42] border border-[#313d52] text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+            className="h-8 rounded-[7px] bg-white hover:bg-[#EEF0F4] border border-[rgba(15,23,42,0.12)] text-[#334155] flex items-center justify-center cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
           </button>
@@ -334,7 +346,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             type="button"
             title="Importar perfiles JSON"
             onClick={() => fileInputRef.current?.click()}
-            className="py-1 rounded bg-[#1b2230] hover:bg-[#252f42] border border-[#313d52] text-[#cbd5e1] flex items-center justify-center cursor-pointer"
+            className="h-8 rounded-[7px] bg-white hover:bg-[#EEF0F4] border border-[rgba(15,23,42,0.12)] text-[#334155] flex items-center justify-center cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
           </button>
@@ -356,47 +368,49 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
       <button
         type="button"
         onClick={onOpenCalibration}
-        className="w-full py-2 px-3 rounded bg-[#112a33] hover:bg-[#163844] border border-[#22d3ee]/45 text-[#67e8f9] text-[11px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full h-9 px-3 rounded-[8px] st-btn-secondary text-[#0B5CAD] text-[12px] font-medium flex items-center justify-center gap-2 cursor-pointer"
       >
         <FlaskConical className="w-4 h-4" />
-        <span>Calibrar {spec.shortName} + {params.printMaterial === 'PLA_PLUS' ? 'PLA+' : params.printMaterial}</span>
+        <span>
+          Calibrar {spec.shortName} +{' '}
+          {params.printMaterial === 'PLA_PLUS' ? 'PLA+' : params.printMaterial}
+        </span>
       </button>
 
       {/* Mechanical / Material Alert Box */}
       <div
-        className={`p-2 rounded border text-[9.5px] leading-snug ${
-          matProfile.fatigueRisk === 'alto' || orientation.interlaminarRisk === 'alto' || orientation.warpingRisk === 'alto'
-            ? 'bg-amber-950/35 border-amber-700/50 text-amber-200'
-            : 'bg-[#12161d] border-[#263041] text-[#a5b4c9]'
+        className={`p-2.5 rounded-[8px] border text-[11px] leading-snug ${
+          matProfile.fatigueRisk === 'alto' ||
+          orientation.interlaminarRisk === 'alto' ||
+          orientation.warpingRisk === 'alto'
+            ? 'bg-[#FFFBEB] border-[#B45309]/25 text-[#92400E]'
+            : 'bg-[#F8FAFC] border-[rgba(15,23,42,0.09)] text-[#475569]'
         }`}
       >
-        <div className="font-semibold flex items-center gap-1">
+        <div className="font-semibold flex items-center gap-1.5">
           {orientation.interlaminarRisk === 'alto' || orientation.warpingRisk === 'alto' ? (
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
           ) : (
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
           )}
           <span>
-            Delaminación Z: {orientation.interlaminarRisk.toUpperCase()} · Warping:{' '}
-            {orientation.warpingRisk.toUpperCase()}
+            Delaminación Z: {orientation.interlaminarRisk} · Warping: {orientation.warpingRisk}
           </span>
         </div>
-        <div className="mt-1">
-          ε adm. Z: {matProfile.allowableStrainPercent}% · XY: {matProfile.allowableStrainPercentXY}% ·{' '}
+        <div className="mt-1 font-mono tabular-nums text-[10.5px]">
+          ε adm. Z: {matProfile.allowableStrainPercent}% · XY:{' '}
+          {matProfile.allowableStrainPercentXY}% ·{' '}
           {generated?.mechanicalReport
             ? `FS est.: ${generated.mechanicalReport.baseTabSafetyFactor.toFixed(2)}`
             : `Incert.: ${matProfile.uncertaintyLevel}`}
         </div>
-        <div className="opacity-80 mt-0.5">{matProfile.source}</div>
-        <div className="opacity-75 mt-0.5 italic">
-          Estimaciones teóricas conservadoras — NO reemplazan ensayo físico.
-        </div>
+        <div className="opacity-80 mt-0.5 text-[10.5px]">{matProfile.source}</div>
       </div>
 
       {/* Print Parameters */}
-      <div className="pt-1.5 border-t border-[rgba(148,163,184,0.14)] flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8fa1b9]">
-          Parámetros de Impresión (Laminador)
+      <div className="pt-2 border-t border-[rgba(15,23,42,0.08)] flex flex-col gap-1.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          Parámetros de impresión
         </span>
         <NumericField
           label="Boquilla"
@@ -423,7 +437,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
           onChange={(v) => onUpdateParams({ layerHeightMm: v })}
         />
         <NumericField
-          label="Perímetros / Paredes"
+          label="Perímetros / paredes"
           value={params.perimetersCount}
           unit="par."
           min={1}
@@ -495,13 +509,14 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
         />
       </div>
 
-      {/* Independent X / Y / Z Dimensional Compensation */}
-      <div className="p-2 rounded bg-[#101822] border border-[#243952] flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7dd3fc]">
-          Compensación Dimensional X / Y / Z
+      {/* Dimensional Compensation */}
+      <div className={CARD_CLS}>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          Compensación dimensional X / Y / Z
         </span>
-        <p className="text-[9.5px] text-[#8fa5c0] leading-snug">
-          Escala fina por eje para calibrar pasos/contracción. Es independiente de las holguras de encastre.
+        <p className="text-[10.5px] text-[#64748B] leading-snug">
+          Escala fina por eje para calibrar pasos o contracción. Independiente de las holguras de
+          encastre.
         </p>
         <NumericField
           label="Compensación X"
@@ -529,10 +544,10 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
         />
       </div>
 
-      {/* Joint Clearances (Explicitly separate) */}
-      <div className="p-2 rounded bg-[#11151d] border border-[#262e3d] flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#a5b4c9]">
-          Tolerancias y Holguras de Encastre
+      {/* Joint Clearances */}
+      <div className={CARD_CLS}>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          Tolerancias y holguras de encastre
         </span>
         <NumericField
           label="Tolerancia impresora (±)"
@@ -588,9 +603,9 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
       </div>
 
       {/* Bed Dimensions */}
-      <div className="pt-1 border-t border-[rgba(148,163,184,0.14)] flex flex-col gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8fa1b9]">
-          Volumen de Cama y Exportación
+      <div className="pt-2 border-t border-[rgba(15,23,42,0.08)] flex flex-col gap-1.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+          Volumen de cama y exportación
         </span>
         <NumericField
           label="Ancho de cama (X)"
@@ -624,13 +639,13 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
           step={1}
           onChange={(v) => onUpdateParams({ bedPartGapMm: v })}
         />
-        <label className="flex items-center justify-between py-1 text-[10.5px] text-[#c3cddb] cursor-pointer">
+        <label className="flex items-center justify-between py-1 text-[11.5px] text-[#334155] cursor-pointer">
           <span>Orientar piezas planas en Z=0 al exportar</span>
           <input
             type="checkbox"
             checked={params.orientBaseFlatForExport}
             onChange={(e) => onUpdateParams({ orientBaseFlatForExport: e.target.checked })}
-            className="accent-[#38BDF8]"
+            className="accent-[#0B5CAD]"
           />
         </label>
       </div>

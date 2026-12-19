@@ -1,51 +1,49 @@
 import React from 'react';
-import { Info, ShieldCheck } from 'lucide-react';
 
 interface FooterBarProps {
   onOpenAbout: () => void;
   highContrast: boolean;
   reducedMotion: boolean;
+  autosaved?: boolean;
 }
 
 export const FooterBar: React.FC<FooterBarProps> = ({
   onOpenAbout,
   highContrast,
   reducedMotion,
+  autosaved,
 }) => {
   return (
     <footer
-      className="min-h-7 bg-[#0D1326]/95 border-t border-[rgba(148,163,184,0.16)] px-3.5 py-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10px] shrink-0 select-none z-20"
-      aria-label="Atribución y estado de privacidad"
+      className="h-7 bg-white border-t border-[rgba(15,23,42,0.08)] px-4 lg:px-6 flex items-center justify-between gap-4 text-[11px] text-[#64748B] shrink-0 select-none z-20"
+      aria-label="Atribución y estado del proyecto"
     >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <span className="font-medium text-[#CBD5E1] truncate">
-          Creado por <strong className="text-[#F8FAFC]">Mariano Parodi (Rafael)</strong> —{' '}
-          <span className="mp-gradient-text font-bold tracking-wider">META PIXEL</span>
+      <div className="flex items-center gap-2 min-w-0 truncate">
+        <span className="truncate">
+          Creado por <strong className="font-semibold text-[#334155]">Mariano Parodi (MP)</strong> — META PIXEL
         </span>
-        <span className="hidden xl:inline font-mono text-[9px] tracking-[0.1em] text-[#94A3B8]">
-          // DESIGN // BRANDING // TECHNOLOGY // AI
-        </span>
+        {autosaved && (
+          <>
+            <span aria-hidden="true" className="hidden sm:inline text-[#CBD5E1]">·</span>
+            <span className="hidden sm:inline text-[#64748B]">Guardado local automático</span>
+          </>
+        )}
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-3 shrink-0">
         {(highContrast || reducedMotion) && (
-          <span className="hidden sm:inline font-mono text-[9px] px-1.5 py-0.5 rounded-full bg-[#7B61FF]/20 border border-[#38BDF8]/35 text-[#F8FAFC]">
+          <span className="hidden sm:inline text-[#334155] font-medium">
             {highContrast ? 'Alto contraste' : ''}
             {highContrast && reducedMotion ? ' · ' : ''}
-            {reducedMotion ? 'Mov. reducido' : ''}
+            {reducedMotion ? 'Movimiento reducido' : ''}
           </span>
         )}
-        <span className="hidden md:flex items-center gap-1 text-[#94A3B8]">
-          <ShieldCheck className="w-3 h-3 text-emerald-400" />
-          <span>100 % local · sin envío externo</span>
-        </span>
         <button
           type="button"
           onClick={onOpenAbout}
-          className="flex items-center gap-1 text-[#7DD3FC] hover:text-white underline-offset-2 hover:underline cursor-pointer"
+          className="text-[#475569] hover:text-[#0F172A] hover:underline underline-offset-2 cursor-pointer whitespace-nowrap"
         >
-          <Info className="w-3 h-3" />
-          <span>Acerca de / Créditos</span>
+          Acerca de
         </button>
       </div>
     </footer>

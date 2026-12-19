@@ -1,15 +1,17 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ChevronDown,
   FolderOpen,
   Info,
-  LayoutGrid,
   Loader2,
+  Moon,
   RotateCcw,
   Save,
-  Sparkles,
-  Wrench,
+  Search,
+  Sun,
 } from 'lucide-react';
 import { SAMPLE_DXFS } from '../samples/sampleDxfs';
+import type { UiTheme } from '../types/preferences';
 import type { WorkspaceMode } from '../types/studio';
 import { MetaPixelLogo } from './ui/MetaPixelLogo';
 
@@ -19,178 +21,259 @@ interface HeaderBarProps {
   isGenerating: boolean;
   generationTimeMs: number | null;
   hasProject: boolean;
+  activeFileName: string | null;
+  canUndo: boolean;
+  onUndo: () => void;
+  onOpenCommandPalette: () => void;
   onLoadSample: (sampleId: string) => void;
   onSaveProjectFile: () => void;
   onLoadProjectFile: (file: File) => void;
   onResetAll: () => void;
   onOpenAbout: () => void;
+  theme: UiTheme;
+  onToggleTheme: () => void;
 }
+
+const WORKSPACES: Array<{ id: WorkspaceMode; label: string }> = [
+  { id: 'cad', label: 'Diseño' },
+  { id: 'commercial', label: 'Escenario' },
+  { id: 'assembly', label: 'Montaje' },
+  { id: 'studio', label: 'Presentación' },
+  { id: 'manufacturing', label: 'Fabricación' },
+];
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
   workspaceMode,
   onWorkspaceModeChange,
   isGenerating,
-  generationTimeMs,
   hasProject,
+  activeFileName,
+  onOpenCommandPalette,
   onLoadSample,
   onSaveProjectFile,
   onLoadProjectFile,
   onResetAll,
   onOpenAbout,
+  theme,
+  onToggleTheme,
 }) => {
   const projectInputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
 
   return (
-    <header className="min-h-12 mp-surface-glass mp-pixel-edge border-b border-[rgba(148,163,184,0.18)] px-3 py-1.5 flex flex-wrap items-center justify-between shrink-0 select-none gap-2 relative z-20">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="h-13 bg-white border-b border-[rgba(15,23,42,0.09)] px-4 lg:px-6 flex items-center justify-between gap-4 lg:gap-8 shrink-0 select-none relative z-30">
+      {/* Zone 1: Single clean brand wordmark */}
+      <button
+        type="button"
+        onClick={() => onWorkspaceModeChange('bento')}
+        title="Volver al inicio del estudio"
+        className="flex items-center gap-2 shrink-0 cursor-pointer rounded-[7px] py-1 px-1 -ml-1 hover:bg-[#F4F5F7] transition-colors whitespace-nowrap"
+      >
+        <MetaPixelLogo variant="inline" size="sm" tone="light" appLabel="CORPOREO 3D" />
+      </button>
+
+      {/* Zone 2: Five clean single-line workspace underline tabs */}
+      <nav
+        role="tablist"
+        aria-label="Espacios de trabajo"
+        className="flex items-center gap-1 sm:gap-2 lg:gap-6 h-full overflow-x-auto no-scrollbar min-w-0"
+      >
+        {WORKSPACES.map((ws) => {
+          const active = workspaceMode === ws.id;
+          return (
+            <button
+              key={ws.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onWorkspaceModeChange(ws.id)}
+              className={`relative h-full px-2 sm:px-1.5 text-[13px] whitespace-nowrap shrink-0 flex items-center cursor-pointer transition-colors ${
+                active
+                  ? 'font-semibold text-[#0F172A]'
+                  : 'font-medium text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              <span>{ws.label}</span>
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0B5CAD]"
+                />
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Zone 3: Single compact action zone (Search + Project Menu) */}
+      <div className="flex items-center gap-2 shrink-0">
+        {isGenerating && (
+          <span
+            aria-live="polite"
+            className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#475569] mr-1 whitespace-nowrap"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0B5CAD]" />
+            <span>Actualizando</span>
+          </span>
+        )}
+
         <button
           type="button"
-          onClick={() => onWorkspaceModeChange('bento')}
-          className="cursor-pointer rounded-[10px] focus-visible:outline-2 focus-visible:outline-[#38BDF8]"
-          title="Ir al Resumen Bento — META PIXEL"
+          onClick={onOpenCommandPalette}
+          title="Buscar herramientas y acciones (Ctrl+K)"
+          aria-label="Buscar herramientas y acciones"
+          className="h-8 px-2.5 rounded-[8px] border border-[rgba(15,23,42,0.12)] bg-[#F8FAFC] hover:bg-[#EEF0F4] text-[12px] text-[#475569] hover:text-[#0F172A] flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0"
         >
-          <MetaPixelLogo variant="inline" size="sm" showTagline appLabel="CORPOREO 3D" />
+          <Search className="w-3.5 h-3.5" />
+          <span className="hidden lg:inline">Buscar</span>
+          <kbd className="hidden xl:inline font-mono text-[10px] text-[#64748B] pl-1">Ctrl K</kbd>
         </button>
 
-        {/* Accessible 3-way Workspace Mode Switcher */}
-        <nav
-          role="tablist"
-          aria-label="Modos del espacio de trabajo"
-          className="flex items-center bg-[#0B1020]/90 border border-[rgba(148,163,184,0.18)] rounded-[10px] p-0.5 shrink-0"
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          title={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          aria-pressed={theme === 'dark'}
+          className="h-8 w-8 rounded-[8px] border border-[rgba(15,23,42,0.12)] bg-[#F8FAFC] hover:bg-[#EEF0F4] text-[#475569] hover:text-[#0F172A] flex items-center justify-center cursor-pointer transition-colors shrink-0"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceMode === 'bento'}
-            onClick={() => onWorkspaceModeChange('bento')}
-            className={`h-7 px-2.5 rounded-[8px] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
-              workspaceMode === 'bento'
-                ? 'mp-gradient-active'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Resumen</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceMode === 'cad'}
-            onClick={() => onWorkspaceModeChange('cad')}
-            className={`h-7 px-2.5 rounded-[8px] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
-              workspaceMode === 'cad'
-                ? 'mp-gradient-active'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
-            }`}
-          >
-            <Wrench className="w-3.5 h-3.5" />
-            <span>CAD</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={workspaceMode === 'studio'}
-            onClick={() => onWorkspaceModeChange('studio')}
-            className={`h-7 px-2.5 rounded-[8px] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
-              workspaceMode === 'studio'
-                ? 'mp-gradient-active'
-                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Presentación y Montaje</span>
-            <span className="md:hidden">Estudio</span>
-          </button>
-        </nav>
-      </div>
+          {theme === 'dark' ? (
+            <Sun className="w-3.5 h-3.5" />
+          ) : (
+            <Moon className="w-3.5 h-3.5" />
+          )}
+        </button>
 
-      <div className="flex items-center gap-1.5 sm:gap-2">
-        <div aria-live="polite" className="hidden sm:flex items-center">
-          {isGenerating ? (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#7B61FF]/15 border border-[#38BDF8]/40 text-[#F8FAFC] text-[10.5px]">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38BDF8]" />
-              <span>Generando...</span>
-            </div>
-          ) : generationTimeMs !== null ? (
-            <span className="text-[10px] font-mono text-[#CBD5E1] px-2.5 py-1 rounded-full bg-[#0B1020]/80 border border-[rgba(148,163,184,0.18)]">
-              {generationTimeMs.toFixed(0)} ms
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            className="h-8 px-3 rounded-[8px] st-btn-primary text-[12px] font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span className="hidden sm:inline max-w-[130px] truncate">
+              {activeFileName ? activeFileName.replace(/\.dxf$/i, '') : 'Proyecto'}
             </span>
-          ) : null}
+            <span className="sm:hidden">Proyecto</span>
+            <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+          </button>
+
+          <input
+            ref={projectInputRef}
+            type="file"
+            accept=".json,.corporeo.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onLoadProjectFile(file);
+              e.target.value = '';
+              setMenuOpen(false);
+            }}
+          />
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-1.5 w-64 bg-white border border-[rgba(15,23,42,0.12)] rounded-[10px] shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5 z-50 text-[12px]"
+            >
+              <div className="px-3 py-1.5 text-[10.5px] font-semibold text-[#64748B]">
+                Archivo de proyecto
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  projectInputRef.current?.click();
+                }}
+                className="w-full px-3 py-2 text-left text-[#0F172A] hover:bg-[#F4F5F7] flex items-center gap-2.5 cursor-pointer"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-[#475569]" />
+                <span>Abrir proyecto (.json)</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!hasProject}
+                onClick={() => {
+                  onSaveProjectFile();
+                  setMenuOpen(false);
+                }}
+                className="w-full px-3 py-2 text-left text-[#0F172A] hover:bg-[#F4F5F7] disabled:opacity-40 flex items-center gap-2.5 cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5 text-[#475569]" />
+                <span>Guardar respaldo (.json)</span>
+              </button>
+
+              <div className="my-1.5 border-t border-[rgba(15,23,42,0.08)]" />
+              <div className="px-3 py-1 text-[10.5px] font-semibold text-[#64748B]">
+                Cargar diseño DXF de prueba
+              </div>
+              <div className="max-h-44 overflow-y-auto">
+                {SAMPLE_DXFS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onLoadSample(s.id);
+                      setMenuOpen(false);
+                    }}
+                    className="w-full px-3 py-1.5 text-left hover:bg-[#F4F5F7] flex flex-col cursor-pointer"
+                  >
+                    <span className="text-[12px] font-medium text-[#0F172A]">{s.label}</span>
+                    <span className="text-[10.5px] text-[#64748B] truncate">{s.description}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="my-1.5 border-t border-[rgba(15,23,42,0.08)]" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onOpenAbout();
+                  setMenuOpen(false);
+                }}
+                className="w-full px-3 py-2 text-left text-[#0F172A] hover:bg-[#F4F5F7] flex items-center gap-2.5 cursor-pointer"
+              >
+                <Info className="w-3.5 h-3.5 text-[#475569]" />
+                <span>Créditos y accesibilidad</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onResetAll();
+                  setMenuOpen(false);
+                }}
+                className="w-full px-3 py-2 text-left text-[#BE123C] hover:bg-[#FFF1F2] flex items-center gap-2.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reiniciar proyecto</span>
+              </button>
+            </div>
+          )}
         </div>
-
-        <select
-          aria-label="Cargar DXF de ejemplo"
-          value=""
-          onChange={(e) => {
-            if (e.target.value) onLoadSample(e.target.value);
-          }}
-          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] text-[11px] text-[#F8FAFC] hover:border-[#38BDF8]/60 hover:bg-[#7B61FF]/15 outline-none cursor-pointer transition-colors max-w-[140px] sm:max-w-none"
-        >
-          <option value="" disabled>
-            DXF de prueba...
-          </option>
-          {SAMPLE_DXFS.map((s) => (
-            <option key={s.id} value={s.id} className="bg-[#121A33] text-[#F8FAFC]">
-              {s.label} — {s.description}
-            </option>
-          ))}
-        </select>
-
-        <input
-          ref={projectInputRef}
-          type="file"
-          accept=".json,.corporeo.json"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onLoadProjectFile(file);
-            e.target.value = '';
-          }}
-        />
-
-        <button
-          type="button"
-          onClick={() => projectInputRef.current?.click()}
-          title="Abrir proyecto guardado (.corporeo.json)"
-          aria-label="Abrir proyecto"
-          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] hover:border-[#38BDF8]/60 hover:bg-[#7B61FF]/15 text-[11px] text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer transition-colors"
-        >
-          <FolderOpen className="w-3.5 h-3.5 text-[#38BDF8]" />
-          <span className="hidden lg:inline">Abrir</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={!hasProject}
-          onClick={onSaveProjectFile}
-          title="Guardar proyecto (.corporeo.json)"
-          aria-label="Guardar proyecto"
-          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] hover:border-[#38BDF8]/60 hover:bg-[#7B61FF]/15 disabled:opacity-40 text-[11px] text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer transition-colors"
-        >
-          <Save className="w-3.5 h-3.5 text-[#A855F7]" />
-          <span className="hidden lg:inline">Guardar</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onResetAll}
-          title="Reiniciar parámetros y proyecto"
-          aria-label="Reiniciar proyecto"
-          className="h-8 px-2 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] hover:border-rose-400/60 hover:bg-rose-500/15 text-[11px] text-[#CBD5E1] flex items-center gap-1 cursor-pointer transition-colors"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-[#94A3B8]" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenAbout}
-          title="Acerca de / Créditos, Privacidad y Accesibilidad"
-          aria-label="Acerca de, Créditos, Privacidad y Accesibilidad"
-          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] hover:border-[#E040FB]/60 hover:bg-[#7B61FF]/20 text-[11px] text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer transition-colors"
-        >
-          <Info className="w-3.5 h-3.5 text-[#7DD3FC]" />
-          <span className="hidden xl:inline">Créditos</span>
-        </button>
       </div>
     </header>
   );

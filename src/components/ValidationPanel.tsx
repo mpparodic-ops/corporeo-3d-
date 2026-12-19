@@ -26,32 +26,32 @@ interface ValidationPanelProps {
   distributionDiagnostics?: DistributionDiagnostic[];
 }
 
-const TierBadge: React.FC<{ label: string; status: ValidationSeverity | 'pending-physical-test' }> = ({
-  label,
-  status,
-}) => {
+const TierBadge: React.FC<{
+  label: string;
+  status: ValidationSeverity | 'pending-physical-test';
+}> = ({ label, status }) => {
   const styles =
     status === 'pending-physical-test'
-      ? 'bg-sky-950/50 border-sky-700/60 text-sky-300'
+      ? 'bg-[#EFF6FF] border-[#0B5CAD]/25 text-[#0B5CAD]'
       : status === 'green'
-        ? 'bg-emerald-950/50 border-emerald-700/60 text-emerald-300'
+        ? 'bg-[#F0FDFA] border-[#0F766E]/25 text-[#0F766E]'
         : status === 'yellow'
-          ? 'bg-amber-950/50 border-amber-700/60 text-amber-300'
-          : 'bg-rose-950/60 border-rose-700/60 text-rose-300';
+          ? 'bg-[#FFFBEB] border-[#B45309]/25 text-[#B45309]'
+          : 'bg-[#FFF1F2] border-[#BE123C]/25 text-[#BE123C]';
 
   const text =
     status === 'pending-physical-test'
-      ? 'PENDIENTE'
+      ? 'Pendiente'
       : status === 'green'
         ? 'OK'
         : status === 'yellow'
-          ? 'AVISOS'
-          : 'ERROR';
+          ? 'Avisos'
+          : 'Error';
 
   return (
-    <div className={`px-1.5 py-1 rounded border text-center flex flex-col gap-0.5 ${styles}`}>
-      <span className="text-[8.5px] uppercase tracking-wider opacity-80 leading-none">{label}</span>
-      <span className="text-[9.5px] font-mono font-bold leading-none">{text}</span>
+    <div className={`px-2 py-2 rounded-[8px] border text-center flex flex-col gap-0.5 ${styles}`}>
+      <span className="text-[10px] font-medium opacity-80 leading-none">{label}</span>
+      <span className="text-[11.5px] font-mono font-semibold leading-none">{text}</span>
     </div>
   );
 };
@@ -68,26 +68,26 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
 
   const statusBanner = {
     green: {
-      bg: 'bg-emerald-950/40 border-emerald-700/50 text-emerald-300',
-      label: 'GEOMETRÍA APTA · VERIFICAR CON PROBETA',
-      icon: <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />,
+      bg: 'bg-[#F0FDFA] border-[#0F766E]/30 text-[#0F766E]',
+      label: 'Geometría apta · Verificar con probeta física',
+      icon: <CheckCircle2 className="w-4 h-4 shrink-0" />,
     },
     yellow: {
-      bg: 'bg-amber-950/40 border-amber-700/50 text-amber-300',
-      label: 'ADVERTENCIAS · REVISAR ANTES DE IMPRIMIR',
-      icon: <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />,
+      bg: 'bg-[#FFFBEB] border-[#B45309]/30 text-[#B45309]',
+      label: 'Advertencias · Revisar antes de imprimir',
+      icon: <AlertTriangle className="w-4 h-4 shrink-0" />,
     },
     red: {
-      bg: 'bg-rose-950/50 border-rose-700/60 text-rose-300',
-      label: 'ERROR CRÍTICO · EXPORTACIÓN STL BLOQUEADA',
-      icon: <XCircle className="w-4 h-4 text-rose-400 shrink-0" />,
+      bg: 'bg-[#FFF1F2] border-[#BE123C]/30 text-[#BE123C]',
+      label: 'Error crítico · Exportación STL bloqueada',
+      icon: <XCircle className="w-4 h-4 shrink-0" />,
     },
   }[overallStatus];
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5 text-[#0F172A]">
       <div
-        className={`flex items-center gap-2 px-2.5 py-2 rounded border text-[10.5px] font-semibold tracking-wide ${statusBanner.bg}`}
+        className={`flex items-center gap-2 px-3 py-2.5 rounded-[8px] border text-[12px] font-semibold ${statusBanner.bg}`}
       >
         {statusBanner.icon}
         <span>{statusBanner.label}</span>
@@ -95,59 +95,59 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
 
       {/* 3-Tier Validation Summary */}
       {virtualAssembly && (
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-3 gap-1.5">
           <TierBadge label="Geométrica" status={virtualAssembly.geometricStatus} />
-          <TierBadge label="Mec. Estimada" status={virtualAssembly.mechanicalStatus} />
-          <TierBadge label="Física Real" status={virtualAssembly.physicalStatus} />
+          <TierBadge label="Mec. estimada" status={virtualAssembly.mechanicalStatus} />
+          <TierBadge label="Física real" status={virtualAssembly.physicalStatus} />
         </div>
       )}
 
       {/* Mechanical Evaluation Metrics */}
       {mechanicalReport && (
-        <div className="p-2 rounded bg-[#12161e] border border-[#293244] text-[9.5px] font-mono flex flex-col gap-1 text-[#b7c2d2]">
-          <div className="flex items-center justify-between font-sans text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
-            <span>Evaluación Mecánica ({mechanicalReport.material})</span>
-            <span className="text-[8.5px] px-1 py-0.5 rounded bg-black/30 text-amber-300">
+        <div className="p-3 rounded-[9px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.09)] text-[11px] font-mono tabular-nums flex flex-col gap-1.5 text-[#475569]">
+          <div className="flex items-center justify-between font-sans text-[11px] font-semibold text-[#0F172A]">
+            <span>Evaluación mecánica ({mechanicalReport.material})</span>
+            <span className="text-[10.5px] font-normal text-[#B45309]">
               Incert.: {mechanicalReport.uncertaintyLevel}
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
-            <span>ε nom. / ef.:</span>
-            <span className="text-right text-[#F8FAFC]">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-1">
+            <span>ε nom. / ef.</span>
+            <span className="text-right text-[#0F172A] font-medium">
               {mechanicalReport.baseTabStrainNominalPct.toFixed(2)}% /{' '}
               {mechanicalReport.baseTabStrainEffectivePct.toFixed(2)}%
             </span>
-            <span>Factor seg. (base):</span>
+            <span>Factor seg. (base)</span>
             <span
-              className={`text-right font-bold ${
+              className={`text-right font-semibold ${
                 mechanicalReport.baseTabSafetyFactor >= 1.35
-                  ? 'text-emerald-300'
+                  ? 'text-[#0F766E]'
                   : mechanicalReport.baseTabSafetyFactor >= 1.0
-                    ? 'text-amber-300'
-                    : 'text-rose-400'
+                    ? 'text-[#B45309]'
+                    : 'text-[#BE123C]'
               }`}
             >
               {mechanicalReport.baseTabSafetyFactor.toFixed(2)}
             </span>
-            <span>Kt / Ahusado:</span>
-            <span className="text-right text-[#F8FAFC]">
+            <span>Kt / Ahusado</span>
+            <span className="text-right text-[#0F172A] font-medium">
               {mechanicalReport.stressConcentrationKt.toFixed(2)} /{' '}
               {mechanicalReport.taperReductionFactor.toFixed(2)}
             </span>
-            <span>Riesgo delaminación:</span>
+            <span>Riesgo delaminación</span>
             <span
-              className={`text-right uppercase font-bold ${
+              className={`text-right uppercase font-semibold ${
                 mechanicalReport.baseTabDelaminationRisk === 'alto'
-                  ? 'text-rose-400'
+                  ? 'text-[#BE123C]'
                   : mechanicalReport.baseTabDelaminationRisk === 'medio'
-                    ? 'text-amber-300'
-                    : 'text-emerald-300'
+                    ? 'text-[#B45309]'
+                    : 'text-[#0F766E]'
               }`}
             >
               {mechanicalReport.baseTabDelaminationRisk}
             </span>
-            <span>Ret. acrílico ({mechanicalReport.acrylicRetainerOrientation}):</span>
-            <span className="text-right text-[#F8FAFC]">
+            <span>Ret. acrílico ({mechanicalReport.acrylicRetainerOrientation})</span>
+            <span className="text-right text-[#0F172A] font-medium">
               FS {mechanicalReport.acrylicRetainerSafetyFactor.toFixed(2)}
             </span>
           </div>
@@ -156,15 +156,22 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
 
       {/* Residual Wall Thickness Probe */}
       {thicknessMeasurements.length > 0 && (
-        <div className="p-2 rounded bg-[#12161e] border border-[#293244] flex flex-col gap-1">
-          <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
-            Espesores Residuales (Post-sustracción)
+        <div className="p-3 rounded-[9px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.09)] flex flex-col gap-1.5">
+          <span className="text-[11px] font-semibold text-[#0F172A]">
+            Espesores residuales (post-sustracción)
           </span>
           {thicknessMeasurements.map((m) => (
-            <div key={m.id} className="flex items-center justify-between text-[9.5px] font-mono gap-1">
-              <span className="text-[#b7c2d2] truncate">{m.label}</span>
-              <span className={m.passed ? 'text-emerald-300 shrink-0' : 'text-rose-400 font-bold shrink-0'}>
-                {m.measuredMm.toFixed(2)}/{m.requiredMinMm.toFixed(2)} mm
+            <div
+              key={m.id}
+              className="flex items-center justify-between text-[11px] font-mono tabular-nums gap-2"
+            >
+              <span className="text-[#475569] font-sans truncate">{m.label}</span>
+              <span
+                className={
+                  m.passed ? 'text-[#0F766E] font-medium shrink-0' : 'text-[#BE123C] font-semibold shrink-0'
+                }
+              >
+                {m.measuredMm.toFixed(2)} / {m.requiredMinMm.toFixed(2)} mm
               </span>
             </div>
           ))}
@@ -173,63 +180,65 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
 
       {/* Virtual Assembly Checks */}
       {virtualAssembly && (
-        <div className="p-2 rounded bg-[#12161e] border border-[#293244] flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
+        <div className="p-3 rounded-[9px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.09)] flex flex-col gap-2">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-[#0F172A]">
             <span className="flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Ensamblaje Virtual
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0B5CAD]" />
+              Ensamblaje virtual
             </span>
             <span
-              className={`font-mono text-[9px] px-1.5 py-0.5 rounded ${
-                virtualAssembly.compatible
-                  ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-700/50'
-                  : 'bg-amber-950/70 text-amber-300 border border-amber-700/50'
+              className={`font-mono text-[10.5px] font-semibold ${
+                virtualAssembly.compatible ? 'text-[#0F766E]' : 'text-[#B45309]'
               }`}
             >
-              {virtualAssembly.compatible ? 'COMPATIBLE' : 'OBSERVACIONES'}
+              {virtualAssembly.compatible ? 'Compatible' : 'Observaciones'}
             </span>
           </div>
 
-          <div className="flex flex-col gap-1 max-h-40 overflow-y-auto pr-1">
+          <div className="flex flex-col gap-1.5 max-h-44 overflow-y-auto pr-1">
             {virtualAssembly.checks.map((chk) => (
               <div
                 key={chk.id}
-                className="flex items-start gap-1.5 text-[9.5px] leading-snug text-[#b7c2d2]"
+                className="flex items-start gap-2 text-[11px] leading-snug text-[#475569]"
               >
                 <span
-                  className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${
+                  className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${
                     chk.category === 'physical'
-                      ? 'bg-sky-400'
+                      ? 'bg-[#0B5CAD]'
                       : chk.passed
-                        ? 'bg-emerald-400'
+                        ? 'bg-[#0F766E]'
                         : chk.severity === 'red'
-                          ? 'bg-rose-500'
-                          : 'bg-amber-400'
+                          ? 'bg-[#BE123C]'
+                          : 'bg-[#B45309]'
                   }`}
                 />
                 <div>
-                  <span className="font-medium text-[#F8FAFC]">{chk.label}: </span>
-                  <span className="opacity-85">{chk.detail}</span>
+                  <span className="font-medium text-[#0F172A]">{chk.label}: </span>
+                  <span>{chk.detail}</span>
                 </div>
               </div>
             ))}
           </div>
 
           {virtualAssembly.physicalProtocol.length > 0 && (
-            <div className="pt-1 border-t border-[#232b38]">
+            <div className="pt-2 border-t border-[rgba(15,23,42,0.08)]">
               <button
                 type="button"
                 onClick={() => setShowProtocol((v) => !v)}
-                className="w-full flex items-center justify-between text-[9.5px] text-sky-300 hover:text-sky-200 cursor-pointer"
+                className="w-full flex items-center justify-between text-[11px] text-[#0B5CAD] hover:underline cursor-pointer"
               >
-                <span className="flex items-center gap-1 font-semibold">
-                  <FlaskConical className="w-3 h-3" />
+                <span className="flex items-center gap-1.5 font-medium">
+                  <FlaskConical className="w-3.5 h-3.5" />
                   Protocolo físico pendiente (7 pasos)
                 </span>
-                {showProtocol ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                {showProtocol ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
               </button>
               {showProtocol && (
-                <div className="mt-1.5 flex flex-col gap-1 text-[9px] text-[#9fb0c7] leading-snug">
+                <div className="mt-2 flex flex-col gap-1 text-[10.5px] text-[#475569] leading-snug">
                   {virtualAssembly.physicalProtocol.map((s, idx) => (
                     <div key={idx}>{s}</div>
                   ))}
@@ -241,8 +250,8 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
       )}
 
       {distributionDiagnostics.length > 0 && (
-        <div className="p-2 rounded bg-[#12161e] border border-[#293244] text-[9.5px] text-[#9fb0c7]">
-          <span className="font-semibold text-[#cbd5e1]">
+        <div className="p-2.5 rounded-[8px] bg-[#F8FAFC] border border-[rgba(15,23,42,0.08)] text-[10.5px] text-[#475569]">
+          <span className="font-semibold text-[#0F172A]">
             Diagnóstico distribución ({distributionDiagnostics.length} zonas descartadas):
           </span>{' '}
           {Object.entries(
@@ -256,36 +265,36 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-1">
+      <div className="flex flex-col gap-1.5 max-h-60 overflow-y-auto pr-1">
         {issues.map((issue) => {
           const badgeStyle =
             issue.severity === 'red'
-              ? 'border-rose-800/60 bg-rose-950/30 text-rose-200'
+              ? 'border-[#BE123C]/25 bg-[#FFF1F2] text-[#881337]'
               : issue.severity === 'yellow'
-                ? 'border-amber-800/50 bg-amber-950/25 text-amber-200'
-                : 'border-emerald-900/50 bg-emerald-950/20 text-emerald-200';
+                ? 'border-[#B45309]/25 bg-[#FFFBEB] text-[#78350F]'
+                : 'border-[#0F766E]/20 bg-[#F0FDFA] text-[#115E59]';
 
           const dotColor =
             issue.severity === 'red'
-              ? 'bg-rose-500'
+              ? 'bg-[#BE123C]'
               : issue.severity === 'yellow'
-                ? 'bg-amber-400'
-                : 'bg-emerald-400';
+                ? 'bg-[#B45309]'
+                : 'bg-[#0F766E]';
 
           return (
-            <div key={issue.id} className={`p-2 rounded border text-[10.5px] ${badgeStyle}`}>
+            <div key={issue.id} className={`p-2.5 rounded-[8px] border text-[11.5px] ${badgeStyle}`}>
               <div className="flex items-center justify-between gap-2 mb-0.5">
-                <div className="flex items-center gap-1.5 font-medium">
+                <div className="flex items-center gap-2 font-medium">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${dotColor}`} />
                   <span>{issue.title}</span>
                 </div>
-                <span className="text-[8.5px] uppercase font-mono px-1.5 py-0.5 rounded bg-black/30 text-[#9aa5b5] shrink-0">
+                <span className="text-[10px] font-mono text-[#64748B] shrink-0">
                   {issue.component}
                 </span>
               </div>
-              <p className="text-[9.5px] opacity-85 leading-relaxed pl-3.5">{issue.detail}</p>
+              <p className="text-[11px] opacity-90 leading-relaxed pl-4">{issue.detail}</p>
               {issue.recommendation && (
-                <p className="text-[9px] text-sky-200/85 pl-3.5 mt-0.5">
+                <p className="text-[10.5px] font-medium pl-4 mt-0.5 opacity-90">
                   → {issue.recommendation}
                 </p>
               )}

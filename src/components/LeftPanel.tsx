@@ -52,7 +52,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isSnapFit = params.assemblySystem === 'snap-fit';
+  const isSnapLike = params.assemblySystem === 'snap-fit' || params.assemblySystem === 'hybrid';
+  const isScrewedLike =
+    params.assemblySystem === 'mixed-screws' || params.assemblySystem === 'hybrid';
 
   const componentRows: Array<{
     id: ComponentId;
@@ -82,12 +84,25 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       meta: generated ? `${generated.acrylicAreaMm2.toFixed(0)} mm² · DXF` : 'Solo DXF',
       swatch: 'bg-[#e2e8f0]',
     },
-    ...(isSnapFit
+    ...(generated?.retainerMesh && generated.retainerPartName
+      ? [
+          {
+            id: 'retenedor' as ComponentId,
+            label:
+              generated.retainerPartName === 'RETENEDOR'
+                ? 'Aro Retenedor (XY)'
+                : 'Retenedores Aux. (XY)',
+            meta: `${(generated.retainerMesh.volumeMm3 / 1000).toFixed(1)} cm³ · STL`,
+            swatch: 'bg-[#10b981]',
+          },
+        ]
+      : []),
+    ...(isSnapLike
       ? [
           {
             id: 'pestanas' as ComponentId,
             label: 'Pestañas Snap-Fit (Base)',
-            meta: generated ? `${generated.snapTabs.length} uds. · sin tornillos` : '0 uds.',
+            meta: generated ? `${generated.snapTabs.length} uds. ahusadas` : '0 uds.',
             swatch: 'bg-[#22d3ee]',
           },
           {
@@ -96,21 +111,53 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             meta: generated ? `${generated.snapTabs.length} cavidades` : '0 uds.',
             swatch: 'bg-[#c084fc]',
           },
+          ...(generated && generated.acrylicRetainers.length > 0 && !generated.retainerMesh
+            ? [
+                {
+                  id: 'retenedores' as ComponentId,
+                  label: 'Retenedores Acrílico',
+                  meta: `${generated.acrylicRetainers.length} clips integrados`,
+                  swatch: 'bg-[#f59e0b]',
+                },
+              ]
+            : []),
           {
-            id: 'retenedores' as ComponentId,
-            label: 'Retenedores Acrílico',
-            meta: generated ? `${generated.acrylicRetainers.length} clips elásticos` : '0 uds.',
-            swatch: 'bg-[#f59e0b]',
+            id: 'guiado' as ComponentId,
+            label: 'Guiado escalonado',
+            meta: params.guideEnabled ? `prof. ${params.guideDepthMm.toFixed(1)} mm` : 'Desactivado',
+            swatch: 'bg-[#38bdf8]',
+          },
+          {
+            id: 'liberacion' as ComponentId,
+            label: 'Puntos liberación',
+            meta: generated ? `${generated.releasePoints.length} accesos` : '0 uds.',
+            swatch: 'bg-[#fb7185]',
           },
         ]
-      : [
+      : []),
+    ...(isScrewedLike
+      ? [
           {
             id: 'tornillos' as ComponentId,
-            label: 'Tornillería',
+            label: params.assemblySystem === 'hybrid' ? 'Tornillos seguridad' : 'Tornillería',
             meta: generated ? `${generated.screws.length} × ${params.screwStandard}` : '0 uds.',
             swatch: 'bg-[#94a3b8]',
           },
-        ]),
+        ]
+      : []),
+    ...(params.environmentMode !== 'interior' || params.gasketType !== 'none'
+      ? [
+          {
+            id: 'sellado' as ComponentId,
+            label: 'Sellado / Drenaje',
+            meta:
+              params.environmentMode === 'exterior-rain'
+                ? `${params.drainageSlotCount} dren. · no IP65`
+                : params.gasketType,
+            swatch: 'bg-[#14b8a6]',
+          },
+        ]
+      : []),
     {
       id: 'leds',
       label: 'Módulos LED',

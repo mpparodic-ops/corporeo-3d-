@@ -15,6 +15,7 @@ export interface FastenerPlan {
 /**
  * Plans physically valid screw fastener positions along the interior cavity perimeter,
  * guaranteeing sufficient surrounding material and non-overlap with opposite walls.
+ * Used by both Opción A (mixed-screws) and Opción C (hybrid safety locks).
  */
 export function planFasteners(
   wasm: ManifoldToplevel,

@@ -1,6 +1,7 @@
-import type { SavedProject } from '../types/corporeo';
+import type { SavedManufacturingProfile, SavedProject } from '../types/corporeo';
 
 const STORAGE_KEY = 'corporeo3d_active_project_v1';
+const PROFILES_KEY = 'corporeo3d_manufacturing_profiles_v1';
 
 export function saveProjectToLocalStorage(project: SavedProject): void {
   try {
@@ -30,6 +31,38 @@ export function clearProjectFromLocalStorage(): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function loadManufacturingProfiles(): SavedManufacturingProfile[] {
+  try {
+    const raw = localStorage.getItem(PROFILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SavedManufacturingProfile[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveManufacturingProfile(profile: SavedManufacturingProfile): SavedManufacturingProfile[] {
+  const existing = loadManufacturingProfiles().filter((p) => p.id !== profile.id);
+  const next = [profile, ...existing].slice(0, 20);
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function deleteManufacturingProfile(profileId: string): SavedManufacturingProfile[] {
+  const next = loadManufacturingProfiles().filter((p) => p.id !== profileId);
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
 }
 
 export function downloadBlob(

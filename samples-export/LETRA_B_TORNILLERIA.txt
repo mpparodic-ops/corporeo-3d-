@@ -1,12 +1,18 @@
-CORPOREO 3D — HOJA DE FABRICACIÓN Y TORNILLERÍA
-================================================
-Sistema seleccionado: OPCIÓN A — SISTEMA MIXTO CON TORNILLOS
+CORPOREO 3D — DOCUMENTACIÓN TÉCNICA DE FABRICACIÓN Y ENSAMBLAJE
+================================================================
 Pieza: Letra 1 (2 contraformas)
+Sistema constructivo: OPCIÓN A — SISTEMA MIXTO CON TORNILLOS
+Modo de retención de acrílico: none-step-only
+Protección ambiental configurada: interior (NO certificado IP65)
 Dimensiones 2D: 73.64 mm × 100.00 mm
 Profundidad libre interior: 27.40 mm
 
-1. TORNILLERÍA Y FIJACIONES
----------------------------
+1. MATERIAL, PARÁMETROS FDM Y TOLERANCIAS
+-----------------------------------------
+Material: PETG
+
+2. TORNILLERÍA Y FIJACIONES DE SEGURIDAD
+-----------------------------------------
 Cantidad de tornillos: 8
 Norma / Diámetro: M3 (Ø3.00 mm)
 Sistema de alojamiento: Inserto térmico Ø4.00 mm × 6.0 mm
@@ -19,20 +25,45 @@ Sistema de alojamiento: Inserto térmico Ø4.00 mm × 6.0 mm
   - screw_7: X=19.07 mm, Y=49.21 mm, Z=5.00 mm
   - screw_8: X=44.26 mm, Y=53.57 mm, Z=5.00 mm
 
-2. ILUMINACIÓN LED
-------------------
+UNIÓN ACRÍLICO FRONTAL ↔ CUERPO
+-------------------------------
+Modo: none-step-only
+Pieza separada de retención: No requerida
+Retenedores / pestañas: 0
+
+SELLADO, DRENAJE Y PROTECCIÓN AMBIENTAL
+---------------------------------------
+Modo: interior · Junta: none
+Ranura junta base: No aplica
+Drenajes inferiores previstos: 0 · Ventilación superior: 0
+IMPORTANTE: El diseño incorpora medidas constructivas pasivas pero NO garantiza ni declara certificación IP65/IP67.
+
+ESPESORES RESIDUALES MEDIDOS (POST-SUSTRACCIÓN)
+-----------------------------------------------
+  - Borde receptor trasero: 0.90 mm (mín. req. 0.72 mm) [OK] — Espesor lateral que recibe y centra la base posterior.
+  - Espesor placa base: 2.50 mm (mín. req. 1.20 mm) [OK] — Incluye profundidad de muesca de liberación y canal de junta si aplica.
+
+ILUMINACIÓN LED
+---------------
 Cantidad de módulos LED: 5
-Tensión nominal: 12.0 V
-Potencia unitaria: 0.36 W
+Tensión nominal: 12.0 V · Potencia unitaria: 0.36 W
 Consumo total estimado: 1.80 W (0.15 A)
 Salida de cable: X=13.89 mm, Y=9.67 mm
 
-3. VALIDACIÓN
--------------
-[GREEN] Contornos cerrados verificados: 1 contorno(s) exterior(es) y 2 contraforma(s) preservada(s).
-[GREEN] Espesor de pared apto para FDM: Pared de 2.00 mm (5 perímetros efectivos).
-[GREEN] Acrílico y escalón de apoyo válidos: Área de acrílico: 3857.3 mm², superficie de apoyo frontal: 768.4 mm².
-[GREEN] 8 punto(s) de fijación válidos: Fijación radial perimetral M3 sin obstruir el ingreso del acrílico.
-[GREEN] 5 módulo(s) LED distribuidos: Consumo estimado: 1.80 W a 12 V.
-[GREEN] Cuerpo perimetral manifold válido: 3,078 triángulos · Volumen 38.90 cm³.
-[GREEN] Base posterior manifold válido: 3,326 triángulos · Volumen 16.34 cm³.
+ESTADO DE VALIDACIÓN (3 NIVELES)
+--------------------------------
+1) Geométrica: GREEN
+2) Mecánica Estimada: GREEN
+3) Física Real: PENDIENTE DE ENSAYO FÍSICO (nunca simulado)
+[GREEN/GEOMETRIC] Contornos cerrados verificados: 1 contorno(s) exterior(es) y 2 contraforma(s) preservada(s).
+[GREEN/GEOMETRIC] Espesor de pared apto para FDM: Pared de 2.00 mm (5 perímetros efectivos).
+[GREEN/GEOMETRIC] Acrílico y escalón de apoyo válidos: Área de acrílico: 3857.3 mm², superficie de apoyo frontal: 768.4 mm².
+[GREEN/GEOMETRIC] 8 punto(s) de fijación válidos: Fijación radial perimetral M3 sin obstruir el ingreso del acrílico.
+[GREEN/GEOMETRIC] 5 módulo(s) LED distribuidos: Consumo estimado: 1.80 W a 12 V.
+[GREEN/GEOMETRIC] Cuerpo perimetral manifold válido: 4,864 triángulos · Volumen 38.66 cm³.
+[GREEN/GEOMETRIC] Base posterior manifold válido: 3,326 triángulos · Volumen 16.34 cm³.
+
+PROTOCOLO DE ENSAYO FÍSICO RECOMENDADO
+--------------------------------------
+  1. Imprimir PROBETAS_CALIBRACION.stl con los mismos parámetros del lote final.
+  2. Comprobar encastre y desmontaje real antes de imprimir la letra completa.

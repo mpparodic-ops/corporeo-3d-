@@ -11,6 +11,7 @@ import {
   getExportFileNames,
   sanitizeFilePrefix,
 } from './cad/threeMfExporter';
+import { CalibrationModal } from './components/CalibrationModal';
 import { HeaderBar } from './components/HeaderBar';
 import { LeftPanel } from './components/LeftPanel';
 import { RightPanel } from './components/RightPanel';
@@ -23,6 +24,7 @@ import {
   saveProjectToLocalStorage,
 } from './storage/projectStorage';
 import type {
+  AssemblySystem,
   ComponentId,
   ComponentVisibility,
   CorporeoParams,
@@ -49,6 +51,7 @@ export const App: React.FC = () => {
   const [generated, setGenerated] = useState<GeneratedLetterResult | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExportingAll, setIsExportingAll] = useState(false);
+  const [calibrationOpen, setCalibrationOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
@@ -242,6 +245,29 @@ export const App: React.FC = () => {
     setParams((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const handleSelectAssemblySystem = useCallback((sys: AssemblySystem) => {
+    setParams((prev) => {
+      if (sys === 'mixed-screws') {
+        return {
+          ...prev,
+          assemblySystem: sys,
+          acrylicRetentionMode: 'none-step-only',
+        };
+      }
+      // For Snap-Fit or Hybrid, recommend flat XY retaining-frame when coming from step-only
+      const nextAcr =
+        prev.acrylicRetentionMode === 'none-step-only'
+          ? 'retaining-frame'
+          : prev.acrylicRetentionMode;
+      return {
+        ...prev,
+        assemblySystem: sys,
+        acrylicRetentionMode: nextAcr,
+        guideEnabled: true,
+      };
+    });
+  }, []);
+
   const handleToggleVisibility = useCallback((comp: ComponentId) => {
     setVisibility((prev) => ({ ...prev, [comp]: !prev[comp] }));
   }, []);
@@ -303,7 +329,11 @@ export const App: React.FC = () => {
   const activePrefix = generated
     ? sanitizeFilePrefix(generated.letterName || generated.letterId)
     : 'PIEZA';
-  const activeExportNames = getExportFileNames(activePrefix, params.assemblySystem);
+  const activeExportNames = getExportFileNames(
+    activePrefix,
+    params.assemblySystem,
+    generated?.retainerPartName
+  );
 
   const handleExportBodyStl = () => {
     if (!generated?.canExportStl) return;
@@ -321,6 +351,14 @@ export const App: React.FC = () => {
     if (!mesh) return;
     const stl = exportBinaryStl(mesh, activeExportNames.baseObjName);
     downloadBlob(stl, activeExportNames.baseStl);
+  };
+
+  const handleExportRetainerStl = () => {
+    if (!generated?.canExportStl || !generated.retainerPartName) return;
+    const mesh = generated.retainerExportMesh ?? generated.retainerMesh;
+    if (!mesh) return;
+    const stl = exportBinaryStl(mesh, activeExportNames.retainerObjName);
+    downloadBlob(stl, activeExportNames.retainerStl);
   };
 
   const handleExportAcrylicDxf = () => {
@@ -383,7 +421,7 @@ export const App: React.FC = () => {
       for (const letter of dxfResult.letters) {
         const res = await generateLetterAssembly(letter, params, dxfResult.openChains.length > 0);
         const prefix = sanitizeFilePrefix(res.letterName || res.letterId);
-        const names = getExportFileNames(prefix, res.assemblySystem);
+        const names = getExportFileNames(prefix, res.assemblySystem, res.retainerPartName);
         if (!res.canExportStl || !res.bodyMesh || !res.baseMesh) {
           failedLetters.push(res.letterName);
           continue;
@@ -396,6 +434,10 @@ export const App: React.FC = () => {
 
         folder.file(names.bodyStl, exportBinaryStl(bodyMesh, names.bodyObjName));
         folder.file(names.baseStl, exportBinaryStl(baseMesh, names.baseObjName));
+        const retMesh = res.retainerExportMesh ?? res.retainerMesh;
+        if (retMesh && retMesh.isManifold && retMesh.triangleCount > 0 && res.retainerPartName) {
+          folder.file(names.retainerStl, exportBinaryStl(retMesh, names.retainerObjName));
+        }
         if (res.acrylicPolygons.length > 0) {
           folder.file(names.acrylicDxf, exportPolygonsToDxf(res.acrylicPolygons));
         }
@@ -423,7 +465,12 @@ export const App: React.FC = () => {
 
       const zipBytes = await masterZip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
       const baseName = sanitizeFilePrefix(sourceFileName?.replace(/\.dxf$/i, '') ?? 'CORPOREO');
-      const suffix = params.assemblySystem === 'snap-fit' ? '_SNAPFIT' : '';
+      const suffix =
+        params.assemblySystem === 'snap-fit'
+          ? '_SNAPFIT'
+          : params.assemblySystem === 'hybrid'
+            ? '_HIBRIDO'
+            : '';
       downloadBlob(zipBytes, `${baseName}_TODAS_LAS_LETRAS${suffix}.zip`, 'application/zip');
     } finally {
       setIsExportingAll(false);
@@ -501,8 +548,11 @@ export const App: React.FC = () => {
           isExportingAll={isExportingAll}
           onTabChange={setActiveTab}
           onUpdateParams={handleUpdateParams}
+          onSelectAssemblySystem={handleSelectAssemblySystem}
+          onOpenCalibration={() => setCalibrationOpen(true)}
           onExportBodyStl={handleExportBodyStl}
           onExportBaseStl={handleExportBaseStl}
+          onExportRetainerStl={handleExportRetainerStl}
           onExportAcrylicDxf={handleExportAcrylicDxf}
           onExport3mf={handleExport3mf}
           onExportHardwareTxt={handleExportHardwareTxt}
@@ -510,6 +560,13 @@ export const App: React.FC = () => {
           onExportAllLettersZip={handleExportAllLettersZip}
         />
       </div>
+
+      <CalibrationModal
+        open={calibrationOpen}
+        params={params}
+        onClose={() => setCalibrationOpen(false)}
+        onApplyClearance={handleUpdateParams}
+      />
     </div>
   );
 };

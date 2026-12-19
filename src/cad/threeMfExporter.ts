@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import type { CorporeoParams, GeneratedLetterResult, TransferableMeshData } from '../types/corporeo';
-import { MATERIAL_SNAP_PROFILES } from '../types/defaults';
+import { MATERIAL_ENGINEERING_PROFILES } from './materialProfiles';
 import { exportPolygonsToDxf } from './dxfExporter';
 import { exportBinaryStl } from './stlExporter';
 
@@ -98,120 +98,179 @@ export function buildHardwareReportText(
   ledPowerW: number,
   params?: CorporeoParams
 ): string {
-  if (result.assemblySystem === 'snap-fit') {
-    const matProfile = params ? MATERIAL_SNAP_PROFILES[params.printMaterial] : null;
-    const lines: string[] = [
-      `CORPOREO 3D — DOCUMENTACIÓN TÉCNICA SISTEMA 100% ENCASTRABLE (SNAP-FIT)`,
-      `========================================================================`,
-      `Pieza: ${result.letterName}`,
-      `Sistema seleccionado: OPCIÓN B — SISTEMA 100% ENCASTRABLE SIN TORNILLERÍA`,
-      `Dimensiones 2D: ${result.bbox2D.width.toFixed(2)} mm × ${result.bbox2D.height.toFixed(2)} mm`,
-      `Profundidad libre interior: ${result.cavityDepthMm.toFixed(2)} mm`,
-      ``,
-      `1. MATERIAL RECOMENDADO Y PARÁMETROS DE IMPRESIÓN FDM`,
-      `-----------------------------------------------------`,
-      `Material configurado: ${params?.printMaterial ?? 'PETG'}${matProfile ? ` — ${matProfile.label}` : ''}`,
-      `Material recomendado para Snap-Fit: PETG (interior/exterior) o ASA (exterior UV). Evitar PLA por fluencia/fatiga.`,
-      ...(params
-        ? [
-            `Boquilla: Ø${params.nozzleDiameterMm.toFixed(2)} mm · Altura de capa: ${params.layerHeightMm.toFixed(2)} mm · Perímetros: ${params.perimetersCount}`,
-            `Espesor de pared: ${params.wallThicknessMm.toFixed(2)} mm · Espesor base: ${params.baseThicknessMm.toFixed(2)} mm`,
-          ]
+  const matProfile = params ? MATERIAL_ENGINEERING_PROFILES[params.printMaterial] : null;
+  const sysLabel =
+    result.assemblySystem === 'snap-fit'
+      ? 'OPCIÓN B — SISTEMA 100% ENCASTRABLE SIN TORNILLERÍA'
+      : result.assemblySystem === 'hybrid'
+        ? 'OPCIÓN C — SISTEMA HÍBRIDO (GUIADO + SNAP-FIT + TORNILLOS DE SEGURIDAD)'
+        : 'OPCIÓN A — SISTEMA MIXTO CON TORNILLOS';
+
+  const mech = result.mechanicalReport;
+  const va = result.virtualAssembly;
+  const isSnapLike = result.assemblySystem === 'snap-fit' || result.assemblySystem === 'hybrid';
+  const isScrewedLike = result.assemblySystem === 'mixed-screws' || result.assemblySystem === 'hybrid';
+
+  const lines: string[] = [
+    `CORPOREO 3D — DOCUMENTACIÓN TÉCNICA DE FABRICACIÓN Y ENSAMBLAJE`,
+    `================================================================`,
+    `Pieza: ${result.letterName}`,
+    `Sistema constructivo: ${sysLabel}`,
+    `Modo de retención de acrílico: ${result.acrylicRetentionMode}`,
+    `Protección ambiental configurada: ${params?.environmentMode ?? 'interior'} (NO certificado IP65)`,
+    `Dimensiones 2D: ${result.bbox2D.width.toFixed(2)} mm × ${result.bbox2D.height.toFixed(2)} mm`,
+    `Profundidad libre interior: ${result.cavityDepthMm.toFixed(2)} mm`,
+    ``,
+    `1. MATERIAL, PARÁMETROS FDM Y TOLERANCIAS`,
+    `-----------------------------------------`,
+    `Material: ${params?.printMaterial ?? 'PETG'}${matProfile ? ` — ${matProfile.label}` : ''}`,
+    ...(matProfile
+      ? [
+          `Fuente de propiedades: ${matProfile.source}`,
+          `Condiciones de referencia: ${matProfile.testConditions}`,
+          `Nivel de incertidumbre estimado: ${matProfile.uncertaintyLevel.toUpperCase()}`,
+          `Orientación recomendada: ${matProfile.recommendedOrientation}`,
+        ]
+      : []),
+    ...(params
+      ? [
+          `Perfil de impresora: ${params.printerProfile} · Tolerancia base: ±${params.printerToleranceMm.toFixed(2)} mm · Contracción: ${params.shrinkageCompMm.toFixed(2)} mm`,
+          `Boquilla: Ø${params.nozzleDiameterMm.toFixed(2)} mm · Extrusión: ${params.extrusionWidthMm.toFixed(2)} mm · Capa: ${params.layerHeightMm.toFixed(2)} mm · Perímetros: ${params.perimetersCount} · Relleno: ${params.infillPercent}%`,
+          `Espesor de pared: ${params.wallThicknessMm.toFixed(2)} mm · Espesor de base: ${params.baseThicknessMm.toFixed(2)} mm`,
+          `Temperatura de servicio: ${params.serviceTempC}°C · Ciclos estimados: ${params.expectedCycles} · FS objetivo: ${params.safetyFactorTarget.toFixed(2)}`,
+        ]
+      : []),
+    ``,
+  ];
+
+  if (isSnapLike) {
+    lines.push(
+      `2. UNIÓN BASE ↔ CUERPO (GUIADO ESCALONADO + SNAP-FIT AHUSADO)`,
+      `-------------------------------------------------------------`,
+      ...(result.assemblySystem === 'snap-fit'
+        ? [`Tornillos / tuercas / insertos: NINGUNO (0 unidades)`]
         : []),
-      ``,
-      `2. ENCASTRE PERIMETRAL BASE ↔ CUERPO (SNAP-FIT, 0 TORNILLOS)`,
-      `------------------------------------------------------------`,
-      `Tornillos / tuercas / insertos: NINGUNO (0 unidades)`,
-      `Pestañas generadas: ${result.snapTabs.length}`,
+      `Guiado perimetral (machihembrado): ${params?.guideEnabled ? `Sí (prof. ${params.guideDepthMm.toFixed(2)} mm, chaflán ${params.guideChamferMm.toFixed(2)} mm, holgura lat. ${params.guideLateralClearanceMm.toFixed(2)} mm, ranura de alivio ${params.guideReliefGrooveMm.toFixed(2)} mm)` : 'Desactivado'}`,
+      `Pestañas Snap-Fit generadas: ${result.snapTabs.length} / ${params?.snapTabCount ?? result.snapTabs.length}`,
       ...(params
         ? [
-            `Dimensiones de pestaña: Largo ${params.snapTabLengthMm.toFixed(2)} mm × Ancho ${params.snapTabWidthMm.toFixed(2)} mm × Espesor ${params.snapTabThicknessMm.toFixed(2)} mm`,
-            `Altura de retención: ${params.snapRetentionHeightMm.toFixed(2)} mm · Profundidad de alojamiento: ${params.snapPocketDepthMm.toFixed(2)} mm`,
-            `Ángulos: Entrada ${params.snapEntryAngleDeg}° / Liberación ${params.snapReleaseAngleDeg}°`,
-            `Holgura de encastre configurada: ${params.snapClearanceMm.toFixed(2)} mm · Dist. mín. a esquinas: ${params.snapCornerDistanceMm.toFixed(1)} mm`,
+            `Geometría pestaña: Largo ${params.snapTabLengthMm.toFixed(2)} mm × Ancho ${params.snapTabWidthMm.toFixed(2)} mm · Punta ${params.snapTabThicknessMm.toFixed(2)} mm · Relación raíz ${params.snapRootTaperRatio.toFixed(2)}× · Filete raíz ${params.snapRootFilletMm.toFixed(2)} mm`,
+            `Retención: ${params.snapRetentionHeightMm.toFixed(2)} mm · Alojamiento: ${params.snapPocketDepthMm.toFixed(2)} mm · Ángulos: ${params.snapEntryAngleDeg}° / ${params.snapReleaseAngleDeg}°`,
+            `Holgura encastre: ${params.snapClearanceMm.toFixed(2)} mm · Ventanas externas de liberación: ${params.allowExternalReleaseWindows ? 'HABILITADAS (perforación explícita)' : 'Desactivadas (solo muescas internas/traseras)'}`,
           ]
         : []),
       ...result.snapTabs.map(
         (t) =>
-          `  - ${t.id}: X=${t.position[0].toFixed(2)} mm, Y=${t.position[1].toFixed(2)} mm, Z_traba=${t.position[2].toFixed(2)} mm | ε=${t.strainPercent.toFixed(2)}% | ${t.statusNote}`
+          `  - ${t.id}: (${t.position[0].toFixed(1)}, ${t.position[1].toFixed(1)}, Z=${t.zCatchMm.toFixed(1)}) | ε_eff=${t.effectiveStrainPercent.toFixed(2)}% | FS=${t.safetyFactor.toFixed(2)} | Delaminación=${t.delaminationRisk} | ${t.statusNote}`
       ),
       ``,
-      `3. RETENCIÓN MECÁNICA DE ACRÍLICO FRONTAL (SIN TORNILLOS NI ADHESIVOS)`,
-      `----------------------------------------------------------------------`,
-      `Retenedores elásticos integrados en el cuerpo: ${result.acrylicRetainers.length}`,
-      ...(params
-        ? [
-            `Acrílico: Espesor ${params.acrylicThicknessMm.toFixed(2)} mm · Apoyo frontal ${params.acrylicStepWidthMm.toFixed(2)} mm · Holgura lateral ${params.acrylicLateralClearanceMm.toFixed(2)} mm`,
-            `Retenedor: Ancho ${params.acrylicRetainerWidthMm.toFixed(2)} mm × Largo ${params.acrylicRetainerLengthMm.toFixed(2)} mm × Espesor ${params.acrylicRetainerThicknessMm.toFixed(2)} mm`,
-            `Retención: ${params.acrylicRetainerHeightMm.toFixed(2)} mm · Ranura de liberación trasera: ${params.acrylicReleaseDepthMm.toFixed(2)} mm`,
-          ]
-        : []),
-      ...result.acrylicRetainers.map(
-        (r) =>
-          `  - ${r.id}: X=${r.position[0].toFixed(2)} mm, Y=${r.position[1].toFixed(2)} mm, Z_gancho=${r.zHookMm.toFixed(2)} mm | ε=${r.strainPercent.toFixed(2)}%`
+      `Puntos de liberación / desmontaje (${result.releasePoints.length}):`,
+      ...result.releasePoints.map(
+        (rp) => `  - ${rp.id} [${rp.kind}]: (${rp.position[0].toFixed(1)}, ${rp.position[1].toFixed(1)}, Z=${rp.position[2].toFixed(1)}) — ${rp.description}`
       ),
       ``,
-      `4. ORDEN DE MONTAJE`,
-      `-------------------`,
-      `  1. Introducir el acrílico frontal desde la parte posterior del cuerpo (el acrílico NO se flexiona).`,
-      `  2. Presionarlo suavemente hacia adelante hasta que apoye contra el labio frontal.`,
-      `  3. Comprobar visualmente que los ${result.acrylicRetainers.length} retenedores elásticos del cuerpo hayan encastrado detrás del acrílico.`,
-      `  4. Instalar los ${result.leds.length} módulos LED en la base posterior y pasar el cable por la salida trasera.`,
-      `  5. Alinear la base posterior e insertarla hasta que las ${result.snapTabs.length} pestañas perimetrales encastren en sus alojamientos.`,
+      `ORDEN DE MONTAJE`,
+      `----------------`,
+      `  1. Introducir el acrílico frontal desde la parte posterior del cuerpo sin flexionarlo.`,
+      `  2. Asentar el retenedor (${result.retainerPartName ? `${result.retainerPartName}.stl impreso en XY` : 'retenedores elásticos integrados'}).`,
+      `  3. Instalar los ${result.leds.length} módulos LED en la base y pasar el cable por la salida trasera.`,
+      `  4. Alinear la base con el guiado escalonado y presionar hasta el encastre de las ${result.snapTabs.length} pestañas${result.assemblySystem === 'hybrid' ? ` y colocar los ${result.screws.length} tornillos de seguridad` : ''}.`,
       ``,
-      `5. ORDEN DE DESMONTAJE (MANTENIMIENTO)`,
-      `--------------------------------------`,
-      `  1. Liberar gradualmente las pestañas perimetrales de la base presionando/palanqueando suavemente desde el borde trasero.`,
-      `  2. Retirar la base posterior y acceder a los módulos LED para su revisión o reemplazo.`,
-      `  3. Si se requiere extraer el acrílico: presionar hacia afuera los retenedores elásticos desde las ranuras de liberación traseras.`,
-      `  4. Deslizar el acrílico hacia atrás sin flexionarlo.`,
-      ``,
-      `6. ILUMINACIÓN LED`,
-      `------------------`,
-      `Cantidad de módulos LED: ${result.leds.length}`,
-      `Tensión nominal: ${ledVoltageV.toFixed(1)} V · Potencia unitaria: ${ledPowerW.toFixed(2)} W`,
-      `Consumo total estimado: ${result.ledTotalPowerW.toFixed(2)} W (${result.ledTotalCurrentA.toFixed(2)} A)`,
-      `Salida de cable: ${result.cableExitPoint ? `X=${result.cableExitPoint[0].toFixed(2)} mm, Y=${result.cableExitPoint[1].toFixed(2)} mm` : 'No definida'}`,
-      ``,
-      `7. VALIDACIÓN Y ADVERTENCIAS DE FABRICACIÓN`,
-      `-------------------------------------------`,
-      ...result.validationIssues.map(
-        (iss) => `[${iss.severity.toUpperCase()}] ${iss.title}: ${iss.detail}`
-      ),
-    ];
-    return lines.join('\n');
+      `ORDEN DE DESMONTAJE (MANTENIMIENTO)`,
+      `-----------------------------------`,
+      `  1. ${result.assemblySystem === 'hybrid' ? 'Retirar los tornillos radiales de seguridad. ' : ''}Liberar las pestañas perimetrales desde las muescas traseras de liberación.`,
+      `  2. Retirar la base posterior para mantenimiento/sustitución de LEDs.`,
+      `  3. Liberar el retenedor de acrílico y deslizar el acrílico hacia atrás sin flexionarlo.`,
+      ``
+    );
   }
 
-  const lines: string[] = [
-    `CORPOREO 3D — HOJA DE FABRICACIÓN Y TORNILLERÍA`,
-    `================================================`,
-    `Sistema seleccionado: OPCIÓN A — SISTEMA MIXTO CON TORNILLOS`,
-    `Pieza: ${result.letterName}`,
-    `Dimensiones 2D: ${result.bbox2D.width.toFixed(2)} mm × ${result.bbox2D.height.toFixed(2)} mm`,
-    `Profundidad libre interior: ${result.cavityDepthMm.toFixed(2)} mm`,
+  if (isScrewedLike) {
+    lines.push(
+      `${isSnapLike ? '3' : '2'}. TORNILLERÍA Y FIJACIONES DE SEGURIDAD`,
+      `-----------------------------------------`,
+      `Cantidad de tornillos: ${result.screws.length}`,
+      `Norma / Diámetro: ${screwStandard} (Ø${screwDiameterMm.toFixed(2)} mm)${params ? ` · Avellanado: ${params.screwCountersinkMm.toFixed(2)} mm` : ''}`,
+      `Sistema de alojamiento: ${useHeatSetInserts ? `Inserto térmico Ø${insertDiameterMm.toFixed(2)} mm × ${insertDepthMm.toFixed(1)} mm` : `Rosca directa Ø${(screwDiameterMm * 0.85).toFixed(2)} mm`}`,
+      ...result.screws.map(
+        (s) =>
+          `  - ${s.id}: X=${s.position[0].toFixed(2)} mm, Y=${s.position[1].toFixed(2)} mm, Z=${s.position[2].toFixed(2)} mm`
+      ),
+      ``
+    );
+  }
+
+  lines.push(
+    `UNIÓN ACRÍLICO FRONTAL ↔ CUERPO`,
+    `-------------------------------`,
+    `Modo: ${result.acrylicRetentionMode}`,
+    `Pieza separada de retención: ${result.retainerPartName ? `${result.retainerPartName}.stl (impresa plana en XY, Z=0)` : 'No requerida'}`,
+    `Retenedores / pestañas: ${result.acrylicRetainers.length}`,
+    ...(params
+      ? [
+          `Acrílico: Espesor ${params.acrylicThicknessMm.toFixed(2)} mm · Escalón apoyo ${params.acrylicStepWidthMm.toFixed(2)} mm · Holgura lat. ${params.acrylicLateralClearanceMm.toFixed(2)} mm · Comp. kerf ${params.acrylicDimensionalCompMm.toFixed(2)} mm`,
+        ]
+      : []),
     ``,
-    `1. TORNILLERÍA Y FIJACIONES`,
-    `---------------------------`,
-    `Cantidad de tornillos: ${result.screws.length}`,
-    `Norma / Diámetro: ${screwStandard} (Ø${screwDiameterMm.toFixed(2)} mm)`,
-    `Sistema de alojamiento: ${useHeatSetInserts ? `Inserto térmico Ø${insertDiameterMm.toFixed(2)} mm × ${insertDepthMm.toFixed(1)} mm` : `Rosca directa Ø${(screwDiameterMm * 0.85).toFixed(2)} mm`}`,
-    ...result.screws.map(
-      (s) =>
-        `  - ${s.id}: X=${s.position[0].toFixed(2)} mm, Y=${s.position[1].toFixed(2)} mm, Z=${s.position[2].toFixed(2)} mm`
-    ),
-    ``,
-    `2. ILUMINACIÓN LED`,
-    `------------------`,
+    `SELLADO, DRENAJE Y PROTECCIÓN AMBIENTAL`,
+    `---------------------------------------`,
+    `Modo: ${params?.environmentMode ?? 'interior'} · Junta: ${params?.gasketType ?? 'none'}`,
+    `Ranura junta base: ${params && params.gasketType !== 'none' ? `${params.sealGasketGrooveMm.toFixed(2)} mm` : 'No aplica'}`,
+    `Drenajes inferiores previstos: ${params?.environmentMode === 'exterior-rain' ? params.drainageSlotCount : 0} · Ventilación superior: ${params?.environmentMode === 'exterior-rain' ? params.ventilationSlotCount : 0}`,
+    `IMPORTANTE: El diseño incorpora medidas constructivas pasivas pero NO garantiza ni declara certificación IP65/IP67.`,
+    ``
+  );
+
+  if (mech) {
+    lines.push(
+      `EVALUACIÓN MECÁNICA ESTIMADA (NO EQUIVALE A ENSAYO FÍSICO)`,
+      `----------------------------------------------------------`,
+      `Deformación nominal base: ${mech.baseTabStrainNominalPct.toFixed(2)}% · Efectiva (c/ ahusado y Kt): ${mech.baseTabStrainEffectivePct.toFixed(2)}%`,
+      `Factor de seguridad (base): ${mech.baseTabSafetyFactor.toFixed(2)} · Riesgo delaminación Z: ${mech.baseTabDelaminationRisk.toUpperCase()}`,
+      `Concentración de tensiones Kt: ${mech.stressConcentrationKt.toFixed(2)} · Reducción por ahusado: ${mech.taperReductionFactor.toFixed(2)}`,
+      `Factores de reducción: Temperatura=${mech.tempDeratingFactor.toFixed(2)} · Ciclos=${mech.cycleDeratingFactor.toFixed(2)} · Anisotropía Z=${mech.anisotropyFactor.toFixed(2)}`,
+      `Retenedor acrílico: orientación=${mech.acrylicRetainerOrientation} · ε=${mech.acrylicRetainerStrainPct.toFixed(2)}% · FS=${mech.acrylicRetainerSafetyFactor.toFixed(2)}`,
+      ...mech.warnings.map((w) => `  ! ${w}`),
+      ``
+    );
+  }
+
+  if (result.thicknessMeasurements.length > 0) {
+    lines.push(
+      `ESPESORES RESIDUALES MEDIDOS (POST-SUSTRACCIÓN)`,
+      `-----------------------------------------------`,
+      ...result.thicknessMeasurements.map(
+        (m) =>
+          `  - ${m.label}: ${m.measuredMm.toFixed(2)} mm (mín. req. ${m.requiredMinMm.toFixed(2)} mm) [${m.passed ? 'OK' : 'BAJO'}] — ${m.note}`
+      ),
+      ``
+    );
+  }
+
+  lines.push(
+    `ILUMINACIÓN LED`,
+    `---------------`,
     `Cantidad de módulos LED: ${result.leds.length}`,
-    `Tensión nominal: ${ledVoltageV.toFixed(1)} V`,
-    `Potencia unitaria: ${ledPowerW.toFixed(2)} W`,
+    `Tensión nominal: ${ledVoltageV.toFixed(1)} V · Potencia unitaria: ${ledPowerW.toFixed(2)} W`,
     `Consumo total estimado: ${result.ledTotalPowerW.toFixed(2)} W (${result.ledTotalCurrentA.toFixed(2)} A)`,
     `Salida de cable: ${result.cableExitPoint ? `X=${result.cableExitPoint[0].toFixed(2)} mm, Y=${result.cableExitPoint[1].toFixed(2)} mm` : 'No definida'}`,
     ``,
-    `3. VALIDACIÓN`,
-    `-------------`,
-    ...result.validationIssues.map((iss) => `[${iss.severity.toUpperCase()}] ${iss.title}: ${iss.detail}`),
-  ];
+    `ESTADO DE VALIDACIÓN (3 NIVELES)`,
+    `--------------------------------`,
+    `1) Geométrica: ${va?.geometricStatus.toUpperCase() ?? result.overallStatus.toUpperCase()}`,
+    `2) Mecánica Estimada: ${va?.mechanicalStatus.toUpperCase() ?? result.overallStatus.toUpperCase()}`,
+    `3) Física Real: PENDIENTE DE ENSAYO FÍSICO (nunca simulado)`,
+    ...result.validationIssues.map(
+      (iss) => `[${iss.severity.toUpperCase()}${iss.category ? `/${iss.category.toUpperCase()}` : ''}] ${iss.title}: ${iss.detail}`
+    ),
+    ``,
+    `PROTOCOLO DE ENSAYO FÍSICO RECOMENDADO`,
+    `--------------------------------------`,
+    ...(va?.physicalProtocol ?? [
+      '1. Imprimir PROBETAS_CALIBRACION.stl con los mismos parámetros del lote final.',
+      '2. Comprobar encastre y desmontaje real antes de imprimir la letra completa.',
+    ]).map((s) => `  ${s}`)
+  );
 
   return lines.join('\n');
 }
@@ -225,11 +284,18 @@ export function sanitizeFilePrefix(name: string): string {
     .toUpperCase();
 }
 
-export function getExportFileNames(prefix: string, assemblySystem: GeneratedLetterResult['assemblySystem']) {
+export function getExportFileNames(
+  prefix: string,
+  assemblySystem: GeneratedLetterResult['assemblySystem'],
+  retainerPartName?: GeneratedLetterResult['retainerPartName']
+) {
+  const retSuffix = retainerPartName ?? 'RETENEDOR';
   if (assemblySystem === 'snap-fit') {
     return {
       bodyStl: `${prefix}_CUERPO_SNAPFIT.stl`,
       baseStl: `${prefix}_BASE_SNAPFIT.stl`,
+      retainerStl: `${prefix}_${retSuffix}.stl`,
+      retainerObjName: `${prefix}_${retSuffix}`,
       acrylicDxf: `${prefix}_ACRILICO.dxf`,
       threeMf: `${prefix}_ENSAMBLAJE_SNAPFIT.3mf`,
       docTxt: `${prefix}_MANUAL_SNAPFIT.txt`,
@@ -238,9 +304,25 @@ export function getExportFileNames(prefix: string, assemblySystem: GeneratedLett
       baseObjName: `${prefix}_BASE_SNAPFIT`,
     };
   }
+  if (assemblySystem === 'hybrid') {
+    return {
+      bodyStl: `${prefix}_CUERPO_HIBRIDO.stl`,
+      baseStl: `${prefix}_BASE_HIBRIDO.stl`,
+      retainerStl: `${prefix}_${retSuffix}.stl`,
+      retainerObjName: `${prefix}_${retSuffix}`,
+      acrylicDxf: `${prefix}_ACRILICO.dxf`,
+      threeMf: `${prefix}_ENSAMBLAJE_HIBRIDO.3mf`,
+      docTxt: `${prefix}_MANUAL_HIBRIDO.txt`,
+      zip: `${prefix}_FABRICACION_HIBRIDO.zip`,
+      bodyObjName: `${prefix}_CUERPO_HIBRIDO`,
+      baseObjName: `${prefix}_BASE_HIBRIDO`,
+    };
+  }
   return {
     bodyStl: `${prefix}_CUERPO.stl`,
     baseStl: `${prefix}_BASE.stl`,
+    retainerStl: `${prefix}_${retSuffix}.stl`,
+    retainerObjName: `${prefix}_${retSuffix}`,
     acrylicDxf: `${prefix}_ACRILICO.dxf`,
     threeMf: `${prefix}_ENSAMBLAJE.3mf`,
     docTxt: `${prefix}_TORNILLERIA.txt`,
@@ -251,7 +333,7 @@ export function getExportFileNames(prefix: string, assemblySystem: GeneratedLett
 }
 
 /**
- * Bundles STL, DXF, 3MF, and technical documentation into a single downloadable ZIP archive.
+ * Bundles STL (body, base, optional standalone retainer/auxiliary clips), DXF, 3MF, and technical report.
  */
 export async function exportLetterPackageZip(
   result: GeneratedLetterResult,
@@ -271,7 +353,7 @@ export async function exportLetterPackageZip(
   }
 
   const prefix = sanitizeFilePrefix(result.letterName || result.letterId);
-  const names = getExportFileNames(prefix, result.assemblySystem);
+  const names = getExportFileNames(prefix, result.assemblySystem, result.retainerPartName);
   const zip = new JSZip();
 
   const bodyForStl = result.bodyExportMesh ?? result.bodyMesh;
@@ -279,14 +361,22 @@ export async function exportLetterPackageZip(
   const baseForStl = result.baseExportMesh ?? result.baseMesh;
   zip.file(names.baseStl, exportBinaryStl(baseForStl, names.baseObjName));
 
+  const partsFor3mf: Array<{ name: string; mesh: TransferableMeshData }> = [
+    { name: names.bodyObjName, mesh: bodyForStl },
+    { name: names.baseObjName, mesh: baseForStl },
+  ];
+
+  const retForStl = result.retainerExportMesh ?? result.retainerMesh;
+  if (retForStl && retForStl.isManifold && retForStl.triangleCount > 0 && result.retainerPartName) {
+    zip.file(names.retainerStl, exportBinaryStl(retForStl, names.retainerObjName));
+    partsFor3mf.push({ name: names.retainerObjName, mesh: retForStl });
+  }
+
   if (result.acrylicPolygons.length > 0) {
     zip.file(names.acrylicDxf, exportPolygonsToDxf(result.acrylicPolygons));
   }
 
-  const threeMf = await exportTo3mf([
-    { name: names.bodyObjName, mesh: bodyForStl },
-    { name: names.baseObjName, mesh: baseForStl },
-  ]);
+  const threeMf = await exportTo3mf(partsFor3mf);
   zip.file(names.threeMf, threeMf);
 
   zip.file(

@@ -1,9 +1,11 @@
 import type { CorporeoParams, DetectedLetter, GeneratedLetterResult } from '../types/corporeo';
-import { planAcrylicRetentionScrewed, planAcrylicRetentionSnapFit } from './acrylicRetention';
+import { planAcrylicRetention } from './acrylicRetention';
 import { findCableExitPoint, generateBase } from './baseGenerator';
 import { generateBody } from './bodyGenerator';
 import { validateLetterGeometry } from './geometryValidator';
 import {
+  buildMechanicalReport,
+  measureResidualThicknesses,
   planJointSystemScrewed,
   planJointSystemSnapFit,
   runVirtualAssemblyTest,
@@ -11,10 +13,13 @@ import {
 import { distributeLeds } from './ledDistributor';
 import { extractMeshData, getManifold } from './manifoldInstance';
 import { buildLetterCrossSection, safeOffset } from './offsetEngine';
+import { planPerimeterGuide } from './perimeterGuide';
+import { planSealAndDrainage } from './sealAndDrainage';
 
 /**
- * Executes the complete parametric CAD generation pipeline for one detected letter:
- * 2D CrossSection -> Acrylic Retention Module -> Joint System Module -> Cable Exit -> LEDs -> Body -> Base -> Validation.
+ * Executes the complete modular parametric CAD generation pipeline for one detected letter:
+ * 2D CrossSection -> Acrylic Retention -> Joint System -> Perimeter Guide -> Seal & Drainage
+ * -> Cable Exit -> LEDs -> Body -> Base -> Residual Thickness & Mechanical Report -> Validation.
  */
 export async function generateLetterAssembly(
   letter: DetectedLetter,
@@ -23,7 +28,8 @@ export async function generateLetterAssembly(
 ): Promise<GeneratedLetterResult> {
   const t0 = performance.now();
   const wasm = await getManifold();
-  const isSnapFit = params.assemblySystem === 'snap-fit';
+  const isSnapFamily = params.assemblySystem === 'snap-fit' || params.assemblySystem === 'hybrid';
+  const isHybrid = params.assemblySystem === 'hybrid';
 
   const letterCS = buildLetterCrossSection(wasm, letter.allPolygons);
 
@@ -33,6 +39,7 @@ export async function generateLetterAssembly(
       letterId: letter.id,
       letterName: letter.name,
       assemblySystem: params.assemblySystem,
+      acrylicRetentionMode: params.acrylicRetentionMode,
       bbox2D: letter.bbox,
       cavityDepthMm: 0,
       bodyMesh: null,
@@ -43,13 +50,23 @@ export async function generateLetterAssembly(
       acrylicPolygons: [],
       acrylicAreaMm2: 0,
       acrylicSupportAreaMm2: 0,
+      retainerMesh: null,
+      retainerExportMesh: null,
+      retainerPartName: null,
       screws: [],
       screwHardwareMesh: null,
       snapTabs: [],
       acrylicRetainers: [],
+      releasePoints: [],
+      distributionDiagnostics: [],
+      thicknessMeasurements: [],
+      mechanicalReport: null,
       snapTabsHighlightMesh: null,
       snapHousingsHighlightMesh: null,
       acrylicRetainersHighlightMesh: null,
+      guideHighlightMesh: null,
+      releaseHighlightMesh: null,
+      sealHighlightMesh: null,
       virtualAssembly: null,
       leds: [],
       ledTotalPowerW: 0,
@@ -59,6 +76,7 @@ export async function generateLetterAssembly(
         {
           id: 'letter-empty-cs',
           component: 'dxf',
+          category: 'geometric',
           severity: 'red',
           title: 'Geometría 2D vacía',
           detail: 'No se pudo construir una región 2D válida a partir de los contornos de esta letra.',
@@ -70,19 +88,25 @@ export async function generateLetterAssembly(
     };
   }
 
-  // 1. Modular Acrylic Retention System
-  const acrylicRes = isSnapFit
-    ? planAcrylicRetentionSnapFit(wasm, letterCS, params)
-    : planAcrylicRetentionScrewed(letterCS, params);
+  // 1. Modular Acrylic Retention System (step-only / retaining-frame / segmented / integrated-clips)
+  const acrylicRes = planAcrylicRetention(wasm, letterCS, params);
 
-  // 2. Modular Base <-> Body Joint System
-  const jointPlan = isSnapFit
-    ? planJointSystemSnapFit(wasm, letterCS, acrylicRes, params)
+  // 2. Modular Base <-> Body Joint System (mixed-screws / snap-fit / hybrid)
+  const jointPlan = isSnapFamily
+    ? planJointSystemSnapFit(wasm, letterCS, acrylicRes, params, isHybrid)
     : planJointSystemScrewed(wasm, letterCS, params);
 
-  // 3. Cable exit inside safe zone
-  const activeClearance = isSnapFit ? params.snapClearanceMm : params.interlockClearanceMm;
-  const activeFlangeW = isSnapFit ? params.snapTabThicknessMm : params.interlockWidthMm;
+  // 3. Modular Perimeter Guide & Seal/Drainage Systems
+  const activeClearance = isSnapFamily ? params.snapClearanceMm : params.interlockClearanceMm;
+  const outerRimThicknessMm = Math.min(
+    params.wallThicknessMm * 0.45,
+    Math.max(0.8, params.wallThicknessMm - 0.8)
+  );
+  const guideRes = planPerimeterGuide(wasm, letterCS, outerRimThicknessMm, activeClearance, params);
+  const sealRes = planSealAndDrainage(wasm, letterCS, outerRimThicknessMm, activeClearance, params);
+
+  // 4. Cable exit inside safe zone
+  const activeFlangeW = isSnapFamily ? params.snapTabThicknessMm : params.interlockWidthMm;
   const flangeInnerCS = safeOffset(
     letterCS,
     -(params.wallThicknessMm + activeClearance + activeFlangeW),
@@ -94,25 +118,32 @@ export async function generateLetterAssembly(
   cableSafeCS.delete();
   flangeInnerCS.delete();
 
-  // 4. LEDs, Body & Base
+  // 5. LEDs, Body & Base
   const ledRes = distributeLeds(wasm, letterCS, jointPlan, cableExit.point, params);
-  const bodyRes = generateBody(wasm, letterCS, acrylicRes, jointPlan, params);
+  const bodyRes = generateBody(wasm, letterCS, acrylicRes, jointPlan, guideRes, sealRes, params);
   const baseRes = generateBase(
     wasm,
     letterCS,
     bodyRes.outerRimThicknessMm,
     jointPlan,
+    sealRes,
     ledRes.placements,
     cableExit,
     params
   );
 
-  // 5. Extract meshes for viewport & export
+  // 6. Extract meshes for viewport & export
   const bodyMesh = bodyRes.bodySolid ? extractMeshData(bodyRes.bodySolid) : null;
   const bodyExportMesh = bodyRes.bodyExportSolid ? extractMeshData(bodyRes.bodyExportSolid) : null;
   const baseMesh = baseRes.baseSolid ? extractMeshData(baseRes.baseSolid) : null;
   const baseExportMesh = baseRes.baseExportSolid ? extractMeshData(baseRes.baseExportSolid) : null;
   const acrylicMesh = acrylicRes.visualSolid ? extractMeshData(acrylicRes.visualSolid) : null;
+  const retainerMesh = acrylicRes.standaloneRetainerSolid
+    ? extractMeshData(acrylicRes.standaloneRetainerSolid)
+    : null;
+  const retainerExportMesh = acrylicRes.standaloneRetainerExportSolid
+    ? extractMeshData(acrylicRes.standaloneRetainerExportSolid)
+    : null;
   const screwHardwareMesh = jointPlan.fasteners.hardwareSolid
     ? extractMeshData(jointPlan.fasteners.hardwareSolid)
     : null;
@@ -125,14 +156,36 @@ export async function generateLetterAssembly(
   const acrylicRetainersHighlightMesh = acrylicRes.retainersHighlightSolid
     ? extractMeshData(acrylicRes.retainersHighlightSolid)
     : null;
+  const guideHighlightMesh = guideRes.guideHighlightSolid
+    ? extractMeshData(guideRes.guideHighlightSolid)
+    : null;
+  const releaseHighlightMesh = jointPlan.releaseHighlightSolid
+    ? extractMeshData(jointPlan.releaseHighlightSolid)
+    : null;
+  const sealHighlightMesh = sealRes.sealHighlightSolid
+    ? extractMeshData(sealRes.sealHighlightSolid)
+    : null;
 
-  // 6. Clean up WASM memory immediately
+  // 7. Residual thicknesses & mechanical evaluation report
+  const thicknessMeasurements = measureResidualThicknesses(
+    params,
+    bodyRes.outerRimThicknessMm,
+    jointPlan,
+    acrylicRes
+  );
+  const mechanicalReport = isSnapFamily
+    ? buildMechanicalReport(params, jointPlan, acrylicRes)
+    : null;
+
+  // 8. Clean up WASM memory immediately
   letterCS.delete();
   acrylicRes.acrylicCS.delete();
   acrylicRes.windowCS.delete();
   acrylicRes.supportStepCS.delete();
   acrylicRes.visualSolid?.delete();
   acrylicRes.retainersHighlightSolid?.delete();
+  acrylicRes.standaloneRetainerSolid?.delete();
+  acrylicRes.standaloneRetainerExportSolid?.delete();
   for (const s of acrylicRes.retainerBodyAddSolids) s.delete();
   for (const s of acrylicRes.retainerBodyCutSolids) s.delete();
 
@@ -140,9 +193,21 @@ export async function generateLetterAssembly(
   jointPlan.fasteners.hardwareSolid?.delete();
   jointPlan.tabsHighlightSolid?.delete();
   jointPlan.housingsHighlightSolid?.delete();
+  jointPlan.releaseHighlightSolid?.delete();
   for (const s of jointPlan.baseTabAddSolids) s.delete();
   for (const s of jointPlan.baseFlangeReliefSolids) s.delete();
+  for (const s of jointPlan.baseReleaseNotchCutSolids) s.delete();
   for (const s of jointPlan.bodyPocketCutSolids) s.delete();
+  for (const s of jointPlan.bodyReleaseWindowCutSolids) s.delete();
+
+  guideRes.guideHighlightSolid?.delete();
+  for (const s of guideRes.bodyChamferCutSolids) s.delete();
+  for (const s of guideRes.baseChamferAddOrCutSolids) s.delete();
+
+  sealRes.sealHighlightSolid?.delete();
+  for (const s of sealRes.bodySealAddSolids) s.delete();
+  for (const s of sealRes.baseSealCutSolids) s.delete();
+  for (const s of sealRes.bodyDrainCutSolids) s.delete();
 
   ledRes.visualSolid?.delete();
   bodyRes.cavityCS.delete();
@@ -157,15 +222,15 @@ export async function generateLetterAssembly(
     params.totalDepthMm -
       params.baseThicknessMm -
       (params.acrylicLipHeightMm +
-        (isSnapFit ? params.acrylicThicknessMm : params.acrylicRebateDepthMm))
+        (isSnapFamily ? params.acrylicThicknessMm : params.acrylicRebateDepthMm))
   );
 
-  // 7. Virtual assembly test (in Snap-Fit mode)
-  const virtualAssembly = isSnapFit
-    ? runVirtualAssemblyTest(params, jointPlan, acrylicRes, ledRes.placements)
+  // 9. 3-tier Virtual Assembly Test (in Snap-Fit & Hybrid modes)
+  const virtualAssembly = isSnapFamily
+    ? runVirtualAssemblyTest(params, jointPlan, acrylicRes, ledRes.placements, thicknessMeasurements)
     : null;
 
-  // 8. Validate
+  // 10. Validate
   const validation = validateLetterGeometry({
     letter,
     params,
@@ -183,6 +248,8 @@ export async function generateLetterAssembly(
     acrylicRetainers: acrylicRes.retainers,
     requestedRetainersCount: acrylicRes.requestedRetainersCount,
     acrylicOuterSkinThicknessMm: acrylicRes.outerSkinThicknessMm,
+    thicknessMeasurements,
+    mechanicalReport,
     virtualAssembly,
     leds: ledRes.placements,
     ledUsableAreaMm2: ledRes.usableAreaMm2,
@@ -194,6 +261,7 @@ export async function generateLetterAssembly(
     letterId: letter.id,
     letterName: letter.name,
     assemblySystem: params.assemblySystem,
+    acrylicRetentionMode: acrylicRes.mode,
     bbox2D: letter.bbox,
     cavityDepthMm,
     bodyMesh,
@@ -204,13 +272,23 @@ export async function generateLetterAssembly(
     acrylicPolygons: acrylicRes.acrylicPolygons,
     acrylicAreaMm2: acrylicRes.acrylicAreaMm2,
     acrylicSupportAreaMm2: acrylicRes.supportAreaMm2,
+    retainerMesh,
+    retainerExportMesh,
+    retainerPartName: acrylicRes.retainerPartName,
     screws: jointPlan.fasteners.placements,
     screwHardwareMesh,
     snapTabs: jointPlan.snapTabs,
     acrylicRetainers: acrylicRes.retainers,
+    releasePoints: jointPlan.releasePoints,
+    distributionDiagnostics: jointPlan.distributionDiagnostics,
+    thicknessMeasurements,
+    mechanicalReport,
     snapTabsHighlightMesh,
     snapHousingsHighlightMesh,
     acrylicRetainersHighlightMesh,
+    guideHighlightMesh,
+    releaseHighlightMesh,
+    sealHighlightMesh,
     virtualAssembly,
     leds: ledRes.placements,
     ledTotalPowerW: ledRes.totalPowerW,

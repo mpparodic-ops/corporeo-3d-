@@ -81,8 +81,8 @@ export function distributeLeds(
   params: CorporeoParams
 ): LedDistributionResult {
   const totalMargin =
-    jointPlan.mode === 'snap-fit'
-      ? params.wallThicknessMm + params.snapClearanceMm + params.snapTabThicknessMm + params.ledWallMarginMm
+    jointPlan.mode === 'snap-fit' || jointPlan.mode === 'hybrid'
+      ? params.wallThicknessMm + params.snapClearanceMm + params.snapTabThicknessMm * Math.max(1.0, params.snapRootTaperRatio) + params.ledWallMarginMm
       : params.wallThicknessMm + params.interlockClearanceMm + params.interlockWidthMm + params.ledWallMarginMm;
 
   const baseInteriorCS = safeOffset(letterCS, -totalMargin, params.curveResolution, 0.02);

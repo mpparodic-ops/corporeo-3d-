@@ -1,73 +1,119 @@
-CORPOREO 3D — DOCUMENTACIÓN TÉCNICA SISTEMA 100% ENCASTRABLE (SNAP-FIT)
-========================================================================
+CORPOREO 3D — DOCUMENTACIÓN TÉCNICA DE FABRICACIÓN Y ENSAMBLAJE
+================================================================
 Pieza: Letra 1 (1 contraforma)
-Sistema seleccionado: OPCIÓN B — SISTEMA 100% ENCASTRABLE SIN TORNILLERÍA
+Sistema constructivo: OPCIÓN B — SISTEMA 100% ENCASTRABLE SIN TORNILLERÍA
+Modo de retención de acrílico: integrated-clips
+Protección ambiental configurada: interior (NO certificado IP65)
 Dimensiones 2D: 84.00 mm × 100.00 mm
 Profundidad libre interior: 27.90 mm
 
-1. MATERIAL RECOMENDADO Y PARÁMETROS DE IMPRESIÓN FDM
------------------------------------------------------
-Material configurado: PETG — PETG (Recomendado p/ Snap-Fit)
-Material recomendado para Snap-Fit: PETG (interior/exterior) o ASA (exterior UV). Evitar PLA por fluencia/fatiga.
-Boquilla: Ø0.40 mm · Altura de capa: 0.20 mm · Perímetros: 3
-Espesor de pared: 2.40 mm · Espesor base: 2.50 mm
+1. MATERIAL, PARÁMETROS FDM Y TOLERANCIAS
+-----------------------------------------
+Material: PETG — PETG (Dúctil — interior / exterior suave)
+Fuente de propiedades: Rangos típicos literatura FDM (PETG virgen seco)
+Condiciones de referencia: 23 °C, boquilla 235–245 °C, ventilación moderada (30–50%) para adhesión interlaminar
+Nivel de incertidumbre estimado: MEDIA
+Orientación recomendada: Excelente en plano XY; aceptable en Z con raíz ahusada y radio generoso.
+Perfil de impresora: standard-fdm · Tolerancia base: ±0.15 mm · Contracción: 0.00 mm
+Boquilla: Ø0.40 mm · Extrusión: 0.45 mm · Capa: 0.20 mm · Perímetros: 3 · Relleno: 25%
+Espesor de pared: 2.40 mm · Espesor de base: 2.50 mm
+Temperatura de servicio: 32°C · Ciclos estimados: 15 · FS objetivo: 1.35
 
-2. ENCASTRE PERIMETRAL BASE ↔ CUERPO (SNAP-FIT, 0 TORNILLOS)
-------------------------------------------------------------
+2. UNIÓN BASE ↔ CUERPO (GUIADO ESCALONADO + SNAP-FIT AHUSADO)
+-------------------------------------------------------------
 Tornillos / tuercas / insertos: NINGUNO (0 unidades)
-Pestañas generadas: 4
-Dimensiones de pestaña: Largo 10.50 mm × Ancho 8.00 mm × Espesor 1.20 mm
-Altura de retención: 0.85 mm · Profundidad de alojamiento: 1.00 mm
-Ángulos: Entrada 30° / Liberación 65°
-Holgura de encastre configurada: 0.25 mm · Dist. mín. a esquinas: 5.0 mm
-  - tab_1: X=19.98 mm, Y=12.66 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
-  - tab_2: X=62.42 mm, Y=18.10 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
-  - tab_3: X=62.61 mm, Y=58.14 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
-  - tab_4: X=23.88 mm, Y=65.94 mm, Z_traba=10.98 mm | ε=2.13% | Tramo recto
+Guiado perimetral (machihembrado): Sí (prof. 2.40 mm, chaflán 0.60 mm, holgura lat. 0.25 mm, ranura de alivio 0.35 mm)
+Pestañas Snap-Fit generadas: 3 / 6
+Geometría pestaña: Largo 10.50 mm × Ancho 8.00 mm · Punta 1.20 mm · Relación raíz 1.35× · Filete raíz 1.20 mm
+Retención: 0.85 mm · Alojamiento: 1.00 mm · Ángulos: 30° / 65°
+Holgura encastre: 0.25 mm · Ventanas externas de liberación: Desactivadas (solo muescas internas/traseras)
+  - tab_1: (31.6, 24.6, Z=10.6) | ε_eff=4.35% | FS=0.51 | Delaminación=alto | Tramo recto · Ahusada 1.35×
+  - tab_2: (45.7, 75.5, Z=10.6) | ε_eff=4.35% | FS=0.51 | Delaminación=alto | Tramo recto · Ahusada 1.35×
+  - tab_3: (75.6, 17.5, Z=10.6) | ε_eff=4.35% | FS=0.51 | Delaminación=alto | Tramo recto · Ahusada 1.35×
 
-3. RETENCIÓN MECÁNICA DE ACRÍLICO FRONTAL (SIN TORNILLOS NI ADHESIVOS)
-----------------------------------------------------------------------
-Retenedores elásticos integrados en el cuerpo: 6
-Acrílico: Espesor 3.00 mm · Apoyo frontal 1.60 mm · Holgura lateral 0.25 mm
-Retenedor: Ancho 7.00 mm × Largo 7.50 mm × Espesor 0.75 mm
-Retención: 0.65 mm · Ranura de liberación trasera: 0.80 mm
-  - retainer_1: X=9.55 mm, Y=2.40 mm, Z_gancho=29.35 mm | ε=4.99%
-  - retainer_2: X=36.21 mm, Y=24.40 mm, Z_gancho=29.35 mm | ε=4.99%
-  - retainer_3: X=72.89 mm, Y=2.40 mm, Z_gancho=29.35 mm | ε=4.99%
-  - retainer_4: X=69.35 mm, Y=37.90 mm, Z_gancho=29.35 mm | ε=4.99%
-  - retainer_5: X=58.66 mm, Y=71.31 mm, Z_gancho=29.35 mm | ε=4.99%
-  - retainer_6: X=24.29 mm, Y=68.02 mm, Z_gancho=29.35 mm | ε=4.99%
+Puntos de liberación / desmontaje (6):
+  - rel_pry_1 [pry-notch]: (31.6, 24.6, Z=0.7) — Muesca trasera p/ púa o destornillador plano (6.0×1.4 mm) alineada con tab_1.
+  - rel_pry_2 [pry-notch]: (45.7, 75.5, Z=0.7) — Muesca trasera p/ púa o destornillador plano (6.0×1.4 mm) alineada con tab_2.
+  - rel_pry_3 [pry-notch]: (75.6, 17.5, Z=0.7) — Muesca trasera p/ púa o destornillador plano (6.0×1.4 mm) alineada con tab_3.
+  - ret_rel_1 [retainer-release]: (21.7, 19.2, Z=22.9) — Ranura trasera de liberación para flexionar retainer_1.
+  - ret_rel_2 [retainer-release]: (45.9, 75.5, Z=22.9) — Ranura trasera de liberación para flexionar retainer_2.
+  - ret_rel_3 [retainer-release]: (75.8, 16.3, Z=22.9) — Ranura trasera de liberación para flexionar retainer_3.
 
-4. ORDEN DE MONTAJE
--------------------
-  1. Introducir el acrílico frontal desde la parte posterior del cuerpo (el acrílico NO se flexiona).
-  2. Presionarlo suavemente hacia adelante hasta que apoye contra el labio frontal.
-  3. Comprobar visualmente que los 6 retenedores elásticos del cuerpo hayan encastrado detrás del acrílico.
-  4. Instalar los 3 módulos LED en la base posterior y pasar el cable por la salida trasera.
-  5. Alinear la base posterior e insertarla hasta que las 4 pestañas perimetrales encastren en sus alojamientos.
+ORDEN DE MONTAJE
+----------------
+  1. Introducir el acrílico frontal desde la parte posterior del cuerpo sin flexionarlo.
+  2. Asentar el retenedor (retenedores elásticos integrados).
+  3. Instalar los 0 módulos LED en la base y pasar el cable por la salida trasera.
+  4. Alinear la base con el guiado escalonado y presionar hasta el encastre de las 3 pestañas.
 
-5. ORDEN DE DESMONTAJE (MANTENIMIENTO)
---------------------------------------
-  1. Liberar gradualmente las pestañas perimetrales de la base presionando/palanqueando suavemente desde el borde trasero.
-  2. Retirar la base posterior y acceder a los módulos LED para su revisión o reemplazo.
-  3. Si se requiere extraer el acrílico: presionar hacia afuera los retenedores elásticos desde las ranuras de liberación traseras.
-  4. Deslizar el acrílico hacia atrás sin flexionarlo.
+ORDEN DE DESMONTAJE (MANTENIMIENTO)
+-----------------------------------
+  1. Liberar las pestañas perimetrales desde las muescas traseras de liberación.
+  2. Retirar la base posterior para mantenimiento/sustitución de LEDs.
+  3. Liberar el retenedor de acrílico y deslizar el acrílico hacia atrás sin flexionarlo.
 
-6. ILUMINACIÓN LED
-------------------
-Cantidad de módulos LED: 3
+UNIÓN ACRÍLICO FRONTAL ↔ CUERPO
+-------------------------------
+Modo: integrated-clips
+Pieza separada de retención: No requerida
+Retenedores / pestañas: 3
+Acrílico: Espesor 3.00 mm · Escalón apoyo 1.60 mm · Holgura lat. 0.25 mm · Comp. kerf 0.00 mm
+
+SELLADO, DRENAJE Y PROTECCIÓN AMBIENTAL
+---------------------------------------
+Modo: interior · Junta: none
+Ranura junta base: No aplica
+Drenajes inferiores previstos: 0 · Ventilación superior: 0
+IMPORTANTE: El diseño incorpora medidas constructivas pasivas pero NO garantiza ni declara certificación IP65/IP67.
+
+EVALUACIÓN MECÁNICA ESTIMADA (NO EQUIVALE A ENSAYO FÍSICO)
+----------------------------------------------------------
+Deformación nominal base: 2.20% · Efectiva (c/ ahusado y Kt): 2.88%
+Factor de seguridad (base): 0.78 · Riesgo delaminación Z: ALTO
+Concentración de tensiones Kt: 1.48 · Reducción por ahusado: 0.88
+Factores de reducción: Temperatura=0.92 · Ciclos=0.92 · Anisotropía Z=1.28
+Retenedor acrílico: orientación=Z · ε=2.20% · FS=1.02
+  ! Exceso de ventilación de capa reduce drásticamente la resistencia en Z.
+  ! El PETG tiende a generar pequeños hilos (stringing) en ranuras estrechas.
+  ! Riesgo elevado de delaminación en pestañas verticales (Z): aumentar longitud, reducir traba o cambiar a PETG/ASA/sistema híbrido.
+  ! Clips integrados al cuerpo se imprimen en eje Z. Para mayor durabilidad considere "Marco retenedor independiente (RETENEDOR.stl)".
+
+ESPESORES RESIDUALES MEDIDOS (POST-SUSTRACCIÓN)
+-----------------------------------------------
+  - Borde receptor trasero: 1.08 mm (mín. req. 0.72 mm) [OK] — Espesor lateral que recibe y centra la base posterior.
+  - Piel ext. detrás de alojamiento base: 1.40 mm (mín. req. 0.80 mm) [OK] — Piel exterior opaca y robusta detrás de la cavidad.
+  - Raíz reforzada de pestaña base: 1.62 mm (mín. req. 0.90 mm) [OK] — Ahusada desde 1.62 mm (raíz) hasta 1.20 mm (punta).
+  - Piel ext. detrás de retención acrílico: 0.85 mm (mín. req. 0.80 mm) [OK] — Ranura de liberación integrada detrás del clip.
+  - Espesor placa base: 2.50 mm (mín. req. 1.20 mm) [OK] — Incluye profundidad de muesca de liberación y canal de junta si aplica.
+
+ILUMINACIÓN LED
+---------------
+Cantidad de módulos LED: 0
 Tensión nominal: 12.0 V · Potencia unitaria: 0.36 W
-Consumo total estimado: 1.08 W (0.09 A)
-Salida de cable: X=71.02 mm, Y=8.05 mm
+Consumo total estimado: 0.00 W (0.00 A)
+Salida de cable: X=11.03 mm, Y=8.05 mm
 
-7. VALIDACIÓN Y ADVERTENCIAS DE FABRICACIÓN
--------------------------------------------
-[GREEN] Contornos cerrados verificados: 1 contorno(s) exterior(es) y 1 contraforma(s) preservada(s).
-[GREEN] Espesor de pared apto para FDM: Pared de 2.40 mm (5 perímetros efectivos).
-[GREEN] Acrílico y escalón de apoyo válidos: Área de acrílico: 2662.7 mm², superficie de apoyo frontal: 602.7 mm².
-[YELLOW] 4 de 6 pestañas Snap-Fit ubicadas: Se omitieron ubicaciones en zonas estrechas, esquinas o radios cerrados para evitar rigidez excesiva o interferencia entre paredes.
-[GREEN] Flexión elástica de pestañas dentro del rango seguro: Deformación máx. 2.13% ≤ límite elástico PETG (3%).
-[GREEN] 6 retenedores elásticos de acrílico: Acrílico entra rígido desde atrás; las pestañas del cuerpo flexionan hacia las ranuras de liberación (0.80 mm).
-[GREEN] 3 módulo(s) LED distribuidos: Consumo estimado: 1.08 W a 12 V.
-[GREEN] Cuerpo perimetral manifold válido: 1,164 triángulos · Volumen 37.06 cm³.
-[GREEN] Base posterior manifold válido: 968 triángulos · Volumen 9.58 cm³.
+ESTADO DE VALIDACIÓN (3 NIVELES)
+--------------------------------
+1) Geométrica: GREEN
+2) Mecánica Estimada: YELLOW
+3) Física Real: PENDIENTE DE ENSAYO FÍSICO (nunca simulado)
+[GREEN/GEOMETRIC] Contornos cerrados verificados: 1 contorno(s) exterior(es) y 1 contraforma(s) preservada(s).
+[GREEN/GEOMETRIC] Espesor de pared apto para FDM: Pared de 2.40 mm (5 perímetros efectivos).
+[GREEN/GEOMETRIC] Acrílico y escalón de apoyo válidos: Área de acrílico: 2662.7 mm², superficie de apoyo frontal: 602.7 mm².
+[YELLOW/GEOMETRIC] 3 de 6 pestañas Snap-Fit ubicadas: Se omitieron ubicaciones en zonas estrechas, esquinas o radios cerrados para evitar rigidez excesiva o interferencia entre paredes.
+[YELLOW/MECHANICAL] Pestañas muy exigidas (deformación plástica / fatiga FDM): Deformación efectiva (4.35%) o FS=0.51 fuera del rango seguro de PETG (3%).
+[YELLOW/GEOMETRIC] 3 de 6 puntos de retención colocados: Cantidad ajustada automáticamente para no invadir contraformas ni esquinas cerradas.
+[YELLOW/GEOMETRIC] Ningún módulo LED cabe en el área útil: Área útil interior: 1318.6 mm². Reduce las dimensiones del módulo o el margen respecto a paredes.
+[GREEN/GEOMETRIC] Cuerpo perimetral manifold válido: 1,330 triángulos · Volumen 37.19 cm³.
+[GREEN/GEOMETRIC] Base posterior manifold válido: 1,016 triángulos · Volumen 9.57 cm³.
+
+PROTOCOLO DE ENSAYO FÍSICO RECOMENDADO
+--------------------------------------
+  1. Ensamblaje inicial: verificar entrada guiada sin atascos en el chaflán perimetral.
+  2. Fuerza de inserción: confirmar clic táctil/audible sin flexión blanqueada en la raíz.
+  3. Retención a extracción: traccionar suavemente la base y el acrílico para confirmar bloqueo.
+  4. Desmontaje c/ herramienta: usar muescas traseras con púa o destornillador plano sin dañar.
+  5. Repetición de ciclos: ejecutar al menos 10 ciclos montaje/desmontaje en PETG/ASA/ABS.
+  6. Inspección de fracturas: revisar microfisuras en la raíz de pestañas y piel exterior.
+  7. Holguras posteriores: comprobar que el juego lateral/axial y el cierre de luz sigan estables.

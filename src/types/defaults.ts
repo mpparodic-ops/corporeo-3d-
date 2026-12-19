@@ -5,6 +5,13 @@ import type {
   PrintMaterial,
   ScrewStandard,
 } from './corporeo';
+import {
+  MATERIAL_ENGINEERING_PROFILES,
+  PRINTER_PROFILES,
+  type MaterialEngineeringProfile,
+} from '../cad/materialProfiles';
+
+export { PRINTER_PROFILES, MATERIAL_ENGINEERING_PROFILES };
 
 export const UNIT_TO_MM: Record<DxfUnitCode, number> = {
   unknown: 1,
@@ -35,46 +42,28 @@ export const SCREW_PRESETS: Record<
 
 export interface MaterialSnapProfile {
   label: string;
-  allowableStrainPercent: number; // safe working strain for FDM Z-printed cantilevers
-  fractureStrainPercent: number; // critical failure strain
+  allowableStrainPercent: number;
+  fractureStrainPercent: number;
   fatigueRisk: 'alto' | 'bajo' | 'medio';
   summary: string;
 }
 
-export const MATERIAL_SNAP_PROFILES: Record<PrintMaterial, MaterialSnapProfile> = {
-  PLA: {
-    label: 'PLA (Interior — rígido / frágil)',
-    allowableStrainPercent: 1.35,
-    fractureStrainPercent: 2.4,
-    fatigueRisk: 'alto',
-    summary:
-      'Alta rigidez y fluencia lenta (creep). Riesgo de fractura o pérdida de retención tras pocos ciclos de montaje.',
+export const MATERIAL_SNAP_PROFILES: Record<PrintMaterial, MaterialSnapProfile> = (
+  Object.keys(MATERIAL_ENGINEERING_PROFILES) as PrintMaterial[]
+).reduce(
+  (acc, mat) => {
+    const p: MaterialEngineeringProfile = MATERIAL_ENGINEERING_PROFILES[mat];
+    acc[mat] = {
+      label: p.label,
+      allowableStrainPercent: p.allowableStrainPercent,
+      fractureStrainPercent: p.fractureStrainPercent,
+      fatigueRisk: p.fatigueRisk,
+      summary: p.summary,
+    };
+    return acc;
   },
-  PETG: {
-    label: 'PETG (Recomendado p/ Snap-Fit)',
-    allowableStrainPercent: 3.0,
-    fractureStrainPercent: 5.5,
-    fatigueRisk: 'bajo',
-    summary:
-      'Excelente ductilidad y resistencia térmica para LEDs; soporta múltiples ciclos de montaje/desmontaje.',
-  },
-  ABS: {
-    label: 'ABS (Buena tenacidad)',
-    allowableStrainPercent: 2.5,
-    fractureStrainPercent: 4.5,
-    fatigueRisk: 'bajo',
-    summary:
-      'Buena elasticidad y resistencia al calor; requiere cama caliente cerrada para evitar warping.',
-  },
-  ASA: {
-    label: 'ASA (Exterior UV — Recomendado)',
-    allowableStrainPercent: 2.4,
-    fractureStrainPercent: 4.3,
-    fatigueRisk: 'bajo',
-    summary:
-      'Resistencia mecánica similar al ABS con estabilidad frente a radiación UV para rotulación exterior.',
-  },
-};
+  {} as Record<PrintMaterial, MaterialSnapProfile>
+);
 
 export const LED_MODULE_PRESETS = [
   {
@@ -131,6 +120,7 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   acrylicLipHeightMm: 1.6,
   acrylicLateralClearanceMm: 0.25,
   acrylicDimensionalCompMm: 0.0,
+  acrylicRetentionMode: 'none-step-only',
 
   acrylicRetainerCount: 6,
   acrylicRetainerWidthMm: 7.0,
@@ -139,6 +129,14 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   acrylicRetainerThicknessMm: 0.75,
   acrylicReleaseDepthMm: 0.8,
   acrylicRetainerSpacingMm: 34,
+
+  // Stepped perimeter guide (machihembrado)
+  guideEnabled: true,
+  guideDepthMm: 2.4,
+  guideChamferMm: 0.6,
+  guideLateralClearanceMm: 0.25,
+  guideAxialClearanceMm: 0.15,
+  guideReliefGrooveMm: 0.35,
 
   baseThicknessMm: 2.5,
   interlockWidthMm: 1.5,
@@ -152,6 +150,7 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   useHeatSetInserts: true,
   screwSpacingMm: 50,
   wallSafetyMarginMm: 1.8,
+  screwCountersinkMm: 1.0,
   orientBaseFlatForExport: true,
 
   snapTabCount: 6,
@@ -165,6 +164,27 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   snapClearanceMm: 0.25,
   snapTabSpacingMm: 35,
   snapCornerDistanceMm: 5.0,
+  snapRootTaperRatio: 1.35,
+  snapRootFilletMm: 1.2,
+
+  releaseSlotWidthMm: 6.0,
+  releaseSlotDepthMm: 1.4,
+  allowExternalReleaseWindows: false,
+
+  environmentMode: 'interior',
+  gasketType: 'none',
+  sealLapHeightMm: 1.2,
+  sealGasketGrooveMm: 1.2,
+  drainageSlotCount: 2,
+  ventilationSlotCount: 2,
+
+  printerProfile: 'standard-fdm',
+  printerToleranceMm: 0.15,
+  shrinkageCompMm: 0.0,
+  slidingClearanceMm: 0.3,
+  safetyFactorTarget: 1.35,
+  serviceTempC: 32,
+  expectedCycles: 15,
 
   ledLengthMm: 14,
   ledWidthMm: 7,
@@ -184,17 +204,23 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   maxPrintHeightMm: 250,
   printMaterial: 'PETG',
   nozzleDiameterMm: 0.4,
+  extrusionWidthMm: 0.45,
   layerHeightMm: 0.2,
   perimetersCount: 3,
+  infillPercent: 25,
 };
 
 export const DEFAULT_VISIBILITY: ComponentVisibility = {
   cuerpo: true,
   base: true,
   acrilico: true,
+  retenedor: true,
   tornillos: true,
   leds: true,
   pestanas: true,
   alojamientos: true,
   retenedores: true,
+  guiado: false,
+  liberacion: false,
+  sellado: false,
 };

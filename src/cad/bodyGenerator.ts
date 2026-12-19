@@ -4,6 +4,8 @@ import type { AcrylicRetentionResult } from './acrylicRetention';
 import type { JointSystemPlan } from './jointSystem';
 import { createCylinderBetween } from './manifoldInstance';
 import { safeOffset } from './offsetEngine';
+import type { PerimeterGuideResult } from './perimeterGuide';
+import type { SealAndDrainageResult } from './sealAndDrainage';
 
 export interface BodyGenerationResult {
   bodySolid: Manifold | null;
@@ -17,15 +19,20 @@ export interface BodyGenerationResult {
  * - Front retaining lip for acrylic at z in [totalDepth - lipHeight, totalDepth]
  * - Main perimeter wall shell in [baseThickness, totalDepth - lipHeight]
  * - Back stepped reception rim for the removable base in [0, baseThickness]
+ * - Stepped perimeter guide lead-in chamfers & relief grooves (PerimeterGuideSystem)
  * - Joint-specific geometry:
- *   - OPCIÓN A (mixed-screws): fastener clearance holes or internal screw bosses
- *   - OPCIÓN B (snap-fit): base snap-fit retention pockets + rear-loaded elastic acrylic retainers & release slots
+ *   - OPCIÓN A (mixed-screws): fastener clearance holes + optional countersink / internal bosses
+ *   - OPCIÓN B (snap-fit): tapered tab retention pockets + optional explicit release windows + acrylic retainers
+ *   - OPCIÓN C (hybrid): snap-fit pockets + secondary radial safety screw holes
+ * - Optional seal / drainage / ventilation cuts (SealAndDrainageSystem)
  */
 export function generateBody(
   wasm: ManifoldToplevel,
   letterCS: CrossSection,
   acrylicRes: AcrylicRetentionResult,
   jointPlan: JointSystemPlan,
+  guideRes: PerimeterGuideResult,
+  sealRes: SealAndDrainageResult,
   params: CorporeoParams
 ): BodyGenerationResult {
   const cavityCS = safeOffset(letterCS, -params.wallThicknessMm, params.curveResolution, 0.015);
@@ -72,104 +79,144 @@ export function generateBody(
   shellSolid.delete();
   rimSolid.delete();
 
-  // 4. Joint system & acrylic retention modifiers
-  if (jointPlan.mode === 'mixed-screws') {
+  // 3b. Stepped perimeter guide lead-in chamfers & relief grooves
+  if (guideRes.bodyChamferCutSolids.length > 0) {
+    const unionGuide = wasm.Manifold.union(guideRes.bodyChamferCutSolids);
+    const guided = bodySolid.subtract(unionGuide);
+    unionGuide.delete();
+    bodySolid.delete();
+    bodySolid = guided;
+  }
+
+  // 4. Screw holes / bosses (Opción A mixed-screws & Opción C hybrid secondary locks)
+  const hasScrews =
+    (jointPlan.mode === 'mixed-screws' || jointPlan.mode === 'hybrid') &&
+    jointPlan.fasteners.placements.length > 0;
+
+  if (hasScrews) {
     const fasteners = jointPlan.fasteners;
-    if (fasteners.placements.length > 0) {
-      if (params.fasteningMode === 'radial-perimeter') {
-        const holes: Manifold[] = [];
-        const holeRadius = (params.screwDiameterMm + 0.35) * 0.5;
-        for (const sc of fasteners.placements) {
-          const pOuter: Vec3 = [
-            sc.position[0] +
-              sc.normal[0] * (sc.bossRadiusMm + params.interlockClearanceMm + params.wallThicknessMm + 2.0),
-            sc.position[1] +
-              sc.normal[1] * (sc.bossRadiusMm + params.interlockClearanceMm + params.wallThicknessMm + 2.0),
+    const isRadial = jointPlan.mode === 'hybrid' || params.fasteningMode === 'radial-perimeter';
+    if (isRadial) {
+      const holes: Manifold[] = [];
+      const holeRadius = (params.screwDiameterMm + 0.35) * 0.5;
+      const csDepth = Math.min(
+        Math.max(0, params.screwCountersinkMm),
+        Math.max(0, params.wallThicknessMm - 0.8)
+      );
+      const csRadius = params.screwDiameterMm * 0.88;
+
+      for (const sc of fasteners.placements) {
+        const outerDist =
+          sc.bossRadiusMm +
+          (jointPlan.mode === 'hybrid' ? params.snapClearanceMm : params.interlockClearanceMm) +
+          params.wallThicknessMm;
+        const pOuter: Vec3 = [
+          sc.position[0] + sc.normal[0] * (outerDist + 2.0),
+          sc.position[1] + sc.normal[1] * (outerDist + 2.0),
+          sc.position[2],
+        ];
+        const pInner: Vec3 = [
+          sc.position[0] + sc.normal[0] * (sc.bossRadiusMm - 1.0),
+          sc.position[1] + sc.normal[1] * (sc.bossRadiusMm - 1.0),
+          sc.position[2],
+        ];
+        holes.push(createCylinderBetween(wasm, pInner, pOuter, holeRadius, 18));
+
+        // Optional flush countersink recess on exterior wall
+        if (csDepth >= 0.35) {
+          const csStart: Vec3 = [
+            sc.position[0] + sc.normal[0] * (outerDist - csDepth),
+            sc.position[1] + sc.normal[1] * (outerDist - csDepth),
             sc.position[2],
           ];
-          const pInner: Vec3 = [
-            sc.position[0] + sc.normal[0] * (sc.bossRadiusMm - 1.0),
-            sc.position[1] + sc.normal[1] * (sc.bossRadiusMm - 1.0),
+          const csEnd: Vec3 = [
+            sc.position[0] + sc.normal[0] * (outerDist + 0.8),
+            sc.position[1] + sc.normal[1] * (outerDist + 0.8),
             sc.position[2],
           ];
-          holes.push(createCylinderBetween(wasm, pInner, pOuter, holeRadius, 18));
-        }
-        const allHoles = wasm.Manifold.union(holes);
-        for (const h of holes) h.delete();
-
-        const drilled = bodySolid.subtract(allHoles);
-        allHoles.delete();
-        bodySolid.delete();
-        bodySolid = drilled;
-      } else {
-        const maxBossH = Math.max(4, lipStartZ - params.acrylicRebateDepthMm - params.baseThicknessMm - 1);
-        const bossHeight = Math.min(params.insertDepthMm + 2.5, maxBossH);
-        const boreDepth = Math.min(params.insertDepthMm, bossHeight - 1.2);
-        const boreRadius =
-          (params.useHeatSetInserts ? params.insertDiameterMm : params.screwDiameterMm * 0.85) * 0.5;
-
-        if (bossHeight > 2 && boreDepth > 1) {
-          const bossSolids: Manifold[] = [];
-          const boreSolids: Manifold[] = [];
-
-          for (const sc of fasteners.placements) {
-            const boss = wasm.Manifold.cylinder(
-              bossHeight,
-              sc.bossRadiusMm,
-              sc.bossRadiusMm,
-              20,
-              false
-            ).translate([sc.position[0], sc.position[1], params.baseThicknessMm]);
-            bossSolids.push(boss);
-
-            const bore = wasm.Manifold.cylinder(
-              boreDepth + 0.8,
-              boreRadius,
-              boreRadius,
-              18,
-              false
-            ).translate([sc.position[0], sc.position[1], params.baseThicknessMm - 0.8]);
-            boreSolids.push(bore);
-          }
-
-          const unionBosses = wasm.Manifold.union(bossSolids);
-          const unionBores = wasm.Manifold.union(boreSolids);
-          for (const b of bossSolids) b.delete();
-          for (const b of boreSolids) b.delete();
-
-          const withBosses = bodySolid.add(unionBosses);
-          const withBores = withBosses.subtract(unionBores);
-          unionBosses.delete();
-          unionBores.delete();
-          withBosses.delete();
-          bodySolid.delete();
-          bodySolid = withBores;
+          holes.push(createCylinderBetween(wasm, csStart, csEnd, csRadius, 18));
         }
       }
-    }
-  } else {
-    // OPCIÓN B — 100% Snap-Fit:
-    // 4a. Carve base snap-fit retention pockets + acrylic retainer release slots
-    const allCuts: Manifold[] = [
-      ...jointPlan.bodyPocketCutSolids,
-      ...acrylicRes.retainerBodyCutSolids,
-    ];
-    if (allCuts.length > 0) {
-      const unionCuts = wasm.Manifold.union(allCuts);
-      const pocketed = bodySolid.subtract(unionCuts);
-      unionCuts.delete();
-      bodySolid.delete();
-      bodySolid = pocketed;
-    }
+      const allHoles = wasm.Manifold.union(holes);
+      for (const h of holes) h.delete();
 
-    // 4b. Fuse elastic acrylic retainer cantilever clips rooted at the front lip
-    if (acrylicRes.retainerBodyAddSolids.length > 0) {
-      const unionClips = wasm.Manifold.union(acrylicRes.retainerBodyAddSolids);
-      const withClips = bodySolid.add(unionClips);
-      unionClips.delete();
+      const drilled = bodySolid.subtract(allHoles);
+      allHoles.delete();
       bodySolid.delete();
-      bodySolid = withClips;
+      bodySolid = drilled;
+    } else {
+      const maxBossH = Math.max(4, lipStartZ - params.acrylicRebateDepthMm - params.baseThicknessMm - 1);
+      const bossHeight = Math.min(params.insertDepthMm + 2.5, maxBossH);
+      const boreDepth = Math.min(params.insertDepthMm, bossHeight - 1.2);
+      const boreRadius =
+        (params.useHeatSetInserts ? params.insertDiameterMm : params.screwDiameterMm * 0.85) * 0.5;
+
+      if (bossHeight > 2 && boreDepth > 1) {
+        const bossSolids: Manifold[] = [];
+        const boreSolids: Manifold[] = [];
+
+        for (const sc of fasteners.placements) {
+          const boss = wasm.Manifold.cylinder(
+            bossHeight,
+            sc.bossRadiusMm,
+            sc.bossRadiusMm,
+            20,
+            false
+          ).translate([sc.position[0], sc.position[1], params.baseThicknessMm]);
+          bossSolids.push(boss);
+
+          const bore = wasm.Manifold.cylinder(
+            boreDepth + 0.8,
+            boreRadius,
+            boreRadius,
+            18,
+            false
+          ).translate([sc.position[0], sc.position[1], params.baseThicknessMm - 0.8]);
+          boreSolids.push(bore);
+        }
+
+        const unionBosses = wasm.Manifold.union(bossSolids);
+        const unionBores = wasm.Manifold.union(boreSolids);
+        for (const b of bossSolids) b.delete();
+        for (const b of boreSolids) b.delete();
+
+        const withBosses = bodySolid.add(unionBosses);
+        const withBores = withBosses.subtract(unionBores);
+        unionBosses.delete();
+        unionBores.delete();
+        withBosses.delete();
+        bodySolid.delete();
+        bodySolid = withBores;
+      }
     }
+  }
+
+  // 5. Snap-Fit pockets, explicit release windows, acrylic retainer cuts/clips, and drainage/ventilation cuts
+  const allCuts: Manifold[] = [
+    ...jointPlan.bodyPocketCutSolids,
+    ...jointPlan.bodyReleaseWindowCutSolids,
+    ...acrylicRes.retainerBodyCutSolids,
+    ...sealRes.bodyDrainCutSolids,
+  ];
+  if (allCuts.length > 0) {
+    const unionCuts = wasm.Manifold.union(allCuts);
+    const pocketed = bodySolid.subtract(unionCuts);
+    unionCuts.delete();
+    bodySolid.delete();
+    bodySolid = pocketed;
+  }
+
+  // 6. Fuse integrated elastic acrylic retainer cantilever clips (when mode === 'integrated-clips')
+  const allAdds: Manifold[] = [
+    ...acrylicRes.retainerBodyAddSolids,
+    ...sealRes.bodySealAddSolids,
+  ];
+  if (allAdds.length > 0) {
+    const unionAdds = wasm.Manifold.union(allAdds);
+    const withAdds = bodySolid.add(unionAdds);
+    unionAdds.delete();
+    bodySolid.delete();
+    bodySolid = withAdds;
   }
 
   // Orient front-face-down on Z=0 for zero-support FDM printing

@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Ruler,
   ScanSearch,
+  Scissors,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -178,6 +179,9 @@ interface SceneContentProps {
   generated: GeneratedLetterResult;
   params: CorporeoParams;
   visibility: ComponentVisibility;
+  isolatedPart: 'all' | 'cuerpo' | 'base' | 'acrilico' | 'retenedor';
+  clipAxis: 'none' | 'x' | 'y' | 'z';
+  clipRatio: number;
   selectedComponent: ComponentId | null;
   selectedSnapTabId: string | null;
   exploded: boolean;
@@ -200,6 +204,9 @@ const SceneContent: React.FC<SceneContentProps> = ({
   generated,
   params,
   visibility,
+  isolatedPart,
+  clipAxis,
+  clipRatio,
   selectedComponent,
   selectedSnapTabId,
   exploded,
@@ -220,10 +227,14 @@ const SceneContent: React.FC<SceneContentProps> = ({
   const bodyGeo = useManifoldGeometry(generated.bodyMesh);
   const baseGeo = useManifoldGeometry(generated.baseMesh);
   const acrylicGeo = useManifoldGeometry(generated.acrylicMesh);
+  const retainerGeo = useManifoldGeometry(generated.retainerMesh);
   const screwGeo = useManifoldGeometry(generated.screwHardwareMesh);
   const snapTabsGeo = useManifoldGeometry(generated.snapTabsHighlightMesh);
   const snapHousingsGeo = useManifoldGeometry(generated.snapHousingsHighlightMesh);
   const retainersGeo = useManifoldGeometry(generated.acrylicRetainersHighlightMesh);
+  const guideGeo = useManifoldGeometry(generated.guideHighlightMesh);
+  const releaseGeo = useManifoldGeometry(generated.releaseHighlightMesh);
+  const sealGeo = useManifoldGeometry(generated.sealHighlightMesh);
 
   const cx = generated.bbox2D.width * 0.5;
   const cy = generated.bbox2D.height * 0.5;
@@ -233,19 +244,42 @@ const SceneContent: React.FC<SceneContentProps> = ({
     Math.hypot(generated.bbox2D.width, generated.bbox2D.height, params.totalDepthMm) * 0.55
   );
 
-  // Compute component axial offsets (either Exploded or Insertion Animation)
+  // Interactive cross-section clipping plane (X, Y, or Z)
+  const clippingPlanes = useMemo(() => {
+    if (clipAxis === 'none') return [];
+    const plane = new THREE.Plane();
+    if (clipAxis === 'x') {
+      const posX = generated.bbox2D.minX + generated.bbox2D.width * clipRatio;
+      plane.set(new THREE.Vector3(-1, 0, 0), posX);
+    } else if (clipAxis === 'y') {
+      const posY = generated.bbox2D.minY + generated.bbox2D.height * clipRatio;
+      plane.set(new THREE.Vector3(0, -1, 0), posY);
+    } else {
+      const posZ = params.totalDepthMm * clipRatio;
+      plane.set(new THREE.Vector3(0, 0, -1), posZ);
+    }
+    return [plane];
+  }, [clipAxis, clipRatio, generated.bbox2D, params.totalDepthMm]);
+
+  // Axial offsets (Exploded or 3-step trajectory animation: acrylic -> retainer -> base)
   let baseZOffset = exploded ? -explodeDistance : 0;
+  let retainerZOffset = exploded ? -explodeDistance * 0.35 : 0;
   let acrylicZOffset = exploded ? explodeDistance * 0.9 : 0;
-  let ledsZOffset = exploded ? -explodeDistance * 0.55 : 0;
+  let ledsZOffset = exploded ? -explodeDistance * 0.58 : 0;
 
   if (animActive) {
-    // Phase 1 (0 -> 0.45): Acrylic travels from rear (-48 mm) into front seat (0 mm)
-    const acrT = Math.min(1, animProgress / 0.45);
+    // Step 1 (0 -> 0.34): Acrylic travels from rear (-48 mm) to front lip
+    const acrT = Math.min(1, animProgress / 0.34);
     const acrEased = 1 - Math.pow(1 - acrT, 3);
     acrylicZOffset = -48 * (1 - acrEased);
 
-    // Phase 2 (0.45 -> 1.0): Base + LEDs travel from rear (-48 mm) to locked Z=0
-    const baseT = Math.max(0, Math.min(1, (animProgress - 0.45) / 0.55));
+    // Step 2 (0.34 -> 0.66): Independent retainer (if present) seats behind acrylic
+    const retT = Math.max(0, Math.min(1, (animProgress - 0.34) / 0.32));
+    const retEased = 1 - Math.pow(1 - retT, 3);
+    retainerZOffset = -48 * (1 - retEased);
+
+    // Step 3 (0.66 -> 1.0): Base + LEDs travel into locked guide & snap-fit position
+    const baseT = Math.max(0, Math.min(1, (animProgress - 0.66) / 0.34));
     const baseEased = 1 - Math.pow(1 - baseT, 3);
     baseZOffset = -48 * (1 - baseEased);
     ledsZOffset = baseZOffset;
@@ -261,6 +295,11 @@ const SceneContent: React.FC<SceneContentProps> = ({
   const bedHalfW = params.bedWidthMm * 0.5;
   const bedHalfD = params.bedDepthMm * 0.5;
   const isBodyTransparent = transparentBody || inspectionMode;
+  const isSnapLike =
+    generated.assemblySystem === 'snap-fit' || generated.assemblySystem === 'hybrid';
+  const isScrewedLike =
+    generated.assemblySystem === 'mixed-screws' || generated.assemblySystem === 'hybrid';
+  const showAll = isolatedPart === 'all';
 
   return (
     <>
@@ -343,7 +382,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
       )}
 
       {/* Cuerpo perimetral */}
-      {visibility.cuerpo && bodyGeo && (
+      {(showAll || isolatedPart === 'cuerpo') && visibility.cuerpo && bodyGeo && (
         <mesh
           geometry={bodyGeo}
           renderOrder={isBodyTransparent ? 2 : 0}
@@ -357,8 +396,10 @@ const SceneContent: React.FC<SceneContentProps> = ({
             roughness={0.42}
             metalness={0.18}
             transparent={isBodyTransparent}
-            opacity={isBodyTransparent ? 0.34 : 1}
+            opacity={isBodyTransparent ? 0.32 : 1}
             depthWrite={!isBodyTransparent}
+            side={clipAxis !== 'none' ? THREE.DoubleSide : THREE.FrontSide}
+            clippingPlanes={clippingPlanes}
             emissive={selectedComponent === 'cuerpo' ? '#1d4ed8' : '#000000'}
             emissiveIntensity={selectedComponent === 'cuerpo' ? 0.28 : 0}
           />
@@ -366,7 +407,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
       )}
 
       {/* Base posterior */}
-      {visibility.base && baseGeo && (
+      {(showAll || isolatedPart === 'base') && visibility.base && baseGeo && (
         <mesh
           geometry={baseGeo}
           position={[0, 0, baseZOffset]}
@@ -381,6 +422,8 @@ const SceneContent: React.FC<SceneContentProps> = ({
             metalness={0.15}
             transparent={inspectionMode}
             opacity={inspectionMode ? 0.72 : 1}
+            side={clipAxis !== 'none' ? THREE.DoubleSide : THREE.FrontSide}
+            clippingPlanes={clippingPlanes}
             emissive={selectedComponent === 'base' ? '#1e40af' : '#000000'}
             emissiveIntensity={selectedComponent === 'base' ? 0.25 : 0}
           />
@@ -388,7 +431,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
       )}
 
       {/* Acrílico frontal (referencia visual translúcida) */}
-      {visibility.acrilico && acrylicGeo && (
+      {(showAll || isolatedPart === 'acrilico') && visibility.acrilico && acrylicGeo && (
         <mesh
           geometry={acrylicGeo}
           position={[0, 0, acrylicZOffset]}
@@ -401,17 +444,41 @@ const SceneContent: React.FC<SceneContentProps> = ({
           <meshPhysicalMaterial
             color={selectedComponent === 'acrilico' ? '#bae6fd' : '#f1f5f9'}
             transparent
-            opacity={inspectionMode ? 0.52 : 0.72}
+            opacity={inspectionMode ? 0.45 : 0.72}
             roughness={0.22}
             metalness={0.0}
+            clippingPlanes={clippingPlanes}
             emissive="#e2e8f0"
             emissiveIntensity={visibility.leds && generated.leds.length > 0 ? 0.14 : 0.02}
           />
         </mesh>
       )}
 
-      {/* Tornillería (solo sistema mixto) */}
-      {generated.assemblySystem === 'mixed-screws' && visibility.tornillos && screwGeo && (
+      {/* Pieza independiente: Aro Retenedor / Retenedores Auxiliares (impresos planos en XY) */}
+      {(showAll || isolatedPart === 'retenedor') && visibility.retenedor && retainerGeo && (
+        <mesh
+          geometry={retainerGeo}
+          position={[0, 0, retainerZOffset]}
+          renderOrder={2}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectComponent(selectedComponent === 'retenedor' ? null : 'retenedor');
+          }}
+        >
+          <meshStandardMaterial
+            color={selectedComponent === 'retenedor' ? '#6ee7b7' : '#10b981'}
+            roughness={0.35}
+            metalness={0.1}
+            side={clipAxis !== 'none' ? THREE.DoubleSide : THREE.FrontSide}
+            clippingPlanes={clippingPlanes}
+            emissive={selectedComponent === 'retenedor' ? '#059669' : '#064e3b'}
+            emissiveIntensity={selectedComponent === 'retenedor' ? 0.45 : 0.18}
+          />
+        </mesh>
+      )}
+
+      {/* Tornillería (Mixto y Híbrido) */}
+      {showAll && isScrewedLike && visibility.tornillos && screwGeo && (
         <mesh
           geometry={screwGeo}
           position={[0, 0, params.fasteningMode === 'axial-rear' ? baseZOffset * 1.35 : baseZOffset * 0.35]}
@@ -424,14 +491,59 @@ const SceneContent: React.FC<SceneContentProps> = ({
             color={selectedComponent === 'tornillos' ? '#fbbf24' : '#cbd5e1'}
             roughness={0.25}
             metalness={0.85}
+            clippingPlanes={clippingPlanes}
           />
         </mesh>
       )}
 
-      {/* Snap-Fit Inspection Overlays (pestañas, alojamientos, retenedores, holguras, contacto) */}
-      {generated.assemblySystem === 'snap-fit' && (
+      {/* Guiado escalonado, Sellado y Liberación overlays */}
+      {showAll && guideGeo && (inspectionMode || visibility.guiado || selectedComponent === 'guiado') && (
+        <mesh geometry={guideGeo} renderOrder={4}>
+          <meshStandardMaterial
+            color="#38bdf8"
+            emissive="#0284c7"
+            emissiveIntensity={0.4}
+            transparent
+            opacity={0.45}
+            depthWrite={false}
+            clippingPlanes={clippingPlanes}
+          />
+        </mesh>
+      )}
+
+      {showAll && sealGeo && (inspectionMode || visibility.sellado || selectedComponent === 'sellado') && (
+        <mesh geometry={sealGeo} renderOrder={4}>
+          <meshStandardMaterial
+            color="#14b8a6"
+            emissive="#0f766e"
+            emissiveIntensity={0.4}
+            transparent
+            opacity={0.5}
+            depthWrite={false}
+            clippingPlanes={clippingPlanes}
+          />
+        </mesh>
+      )}
+
+      {showAll &&
+        releaseGeo &&
+        (inspectionMode || visibility.liberacion || selectedComponent === 'liberacion') && (
+          <mesh geometry={releaseGeo} renderOrder={5}>
+            <meshStandardMaterial
+              color="#fb7185"
+              emissive="#e11d48"
+              emissiveIntensity={0.45}
+              transparent
+              opacity={0.62}
+              depthWrite={false}
+              clippingPlanes={clippingPlanes}
+            />
+          </mesh>
+        )}
+
+      {/* Snap-Fit Inspection Overlays (Snap-Fit y Híbrido) */}
+      {showAll && isSnapLike && (
         <>
-          {/* Highlighted Base Snap-Fit Tabs */}
           {visibility.pestanas &&
             snapTabsGeo &&
             (inspectionMode || selectedComponent === 'pestanas') && (
@@ -441,11 +553,11 @@ const SceneContent: React.FC<SceneContentProps> = ({
                   emissive="#0891b2"
                   emissiveIntensity={0.45}
                   roughness={0.3}
+                  clippingPlanes={clippingPlanes}
                 />
               </mesh>
             )}
 
-          {/* Highlighted Body Housing Pockets */}
           {visibility.alojamientos &&
             snapHousingsGeo &&
             (inspectionMode || selectedComponent === 'alojamientos') && (
@@ -457,11 +569,11 @@ const SceneContent: React.FC<SceneContentProps> = ({
                   transparent
                   opacity={0.48}
                   depthWrite={false}
+                  clippingPlanes={clippingPlanes}
                 />
               </mesh>
             )}
 
-          {/* Highlighted Acrylic Retainer Clips */}
           {visibility.retenedores &&
             retainersGeo &&
             (inspectionMode || selectedComponent === 'retenedores') && (
@@ -471,6 +583,7 @@ const SceneContent: React.FC<SceneContentProps> = ({
                   emissive="#d97706"
                   emissiveIntensity={0.45}
                   roughness={0.3}
+                  clippingPlanes={clippingPlanes}
                 />
               </mesh>
             )}
@@ -618,8 +731,9 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
             />
           ))}
 
-          {/* Screw bosses (mixed-screws) */}
-          {generated?.assemblySystem === 'mixed-screws' &&
+          {/* Screw bosses (mixed-screws & hybrid) */}
+          {(generated?.assemblySystem === 'mixed-screws' ||
+            generated?.assemblySystem === 'hybrid') &&
             generated.screws.map((sc) => (
               <circle
                 key={sc.id}
@@ -632,8 +746,9 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
               />
             ))}
 
-          {/* Snap-Fit tabs (snap-fit) */}
-          {generated?.assemblySystem === 'snap-fit' &&
+          {/* Snap-Fit tabs (snap-fit & hybrid) */}
+          {(generated?.assemblySystem === 'snap-fit' ||
+            generated?.assemblySystem === 'hybrid') &&
             generated.snapTabs.map((tab) => (
               <g
                 key={tab.id}
@@ -651,8 +766,9 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
               </g>
             ))}
 
-          {/* Acrylic retainers (snap-fit) */}
-          {generated?.assemblySystem === 'snap-fit' &&
+          {/* Acrylic retainers (snap-fit & hybrid) */}
+          {(generated?.assemblySystem === 'snap-fit' ||
+            generated?.assemblySystem === 'hybrid') &&
             generated.acrylicRetainers.map((ret) => (
               <g
                 key={ret.id}
@@ -723,7 +839,8 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-[#facc15]/40 border border-[#facc15]" /> Módulos LED
           </span>
-          {generated?.assemblySystem === 'snap-fit' ? (
+          {(generated?.assemblySystem === 'snap-fit' ||
+            generated?.assemblySystem === 'hybrid') && (
             <>
               <span className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-[#22d3ee]/40 border border-[#22d3ee]" /> Pestañas Snap-Fit
@@ -732,7 +849,9 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
                 <span className="w-2.5 h-2.5 rounded-sm bg-[#f59e0b]/40 border border-[#f59e0b]" /> Retenedores Acrílico
               </span>
             </>
-          ) : (
+          )}
+          {(generated?.assemblySystem === 'mixed-screws' ||
+            generated?.assemblySystem === 'hybrid') && (
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#f59e0b]/40 border border-[#f59e0b]" /> Tornillos
             </span>
@@ -771,6 +890,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const [animProgress, setAnimProgress] = useState(1);
   const [showPrintBed, setShowPrintBed] = useState(true);
   const [showDimensions, setShowDimensions] = useState(true);
+  const [isolatedPart, setIsolatedPart] = useState<
+    'all' | 'cuerpo' | 'base' | 'acrilico' | 'retenedor'
+  >('all');
+  const [clipAxis, setClipAxis] = useState<'none' | 'x' | 'y' | 'z'>('none');
+  const [clipRatio, setClipRatio] = useState(0.5);
 
   const selectPreset = (p: CameraPreset) => {
     setPreset(p);
@@ -813,7 +937,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       }[generated.overallStatus]
     : null;
 
-  const isSnapFit = params.assemblySystem === 'snap-fit';
+  const isSnapFit = params.assemblySystem === 'snap-fit' || params.assemblySystem === 'hybrid';
 
   return (
     <main className="flex-1 flex flex-col min-w-0 bg-[#101317] relative overflow-hidden">
@@ -971,6 +1095,33 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 )}
               </div>
 
+              {/* Cross-section clipping plane X / Y / Z */}
+              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#111419] border border-[#282e39]">
+                <Scissors className="w-3 h-3 text-[#f59e0b]" />
+                <select
+                  value={clipAxis}
+                  onChange={(e) => setClipAxis(e.target.value as 'none' | 'x' | 'y' | 'z')}
+                  className="bg-transparent text-[10px] text-[#cbd5e1] outline-none cursor-pointer"
+                  title="Plano de corte interactivo"
+                >
+                  <option value="none" className="bg-[#111419]">Sin corte</option>
+                  <option value="x" className="bg-[#111419]">Corte X</option>
+                  <option value="y" className="bg-[#111419]">Corte Y</option>
+                  <option value="z" className="bg-[#111419]">Corte Z</option>
+                </select>
+                {clipAxis !== 'none' && (
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={0.95}
+                    step={0.01}
+                    value={clipRatio}
+                    onChange={(e) => setClipRatio(Number(e.target.value))}
+                    className="w-14 h-1 bg-[#282e38] rounded appearance-none cursor-pointer accent-[#f59e0b]"
+                  />
+                )}
+              </div>
+
               <button
                 type="button"
                 onClick={() => setShowPrintBed((v) => !v)}
@@ -1035,6 +1186,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         ) : generated ? (
           <Canvas
             dpr={[1, 2]}
+            gl={{ localClippingEnabled: true }}
             camera={{ fov: 40, near: 0.5, far: 4000, position: [140, -80, 180] }}
             onPointerMissed={() => {
               onSelectComponent(null);
@@ -1045,6 +1197,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               generated={generated}
               params={params}
               visibility={visibility}
+              isolatedPart={isolatedPart}
+              clipAxis={clipAxis}
+              clipRatio={clipRatio}
               selectedComponent={selectedComponent}
               selectedSnapTabId={selectedSnapTabId}
               exploded={exploded}
@@ -1074,7 +1229,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           <div className="absolute bottom-3 left-3 bg-[#15181e]/92 border border-[#282e39] rounded px-3 py-2 text-[11px] font-mono text-[#cbd5e1] pointer-events-none flex flex-col gap-0.5">
             <div className="text-[10px] uppercase tracking-wider text-[#7c8aa0] font-sans font-semibold mb-0.5">
               Medidas Reales ({generated.letterName}) ·{' '}
-              {generated.assemblySystem === 'snap-fit' ? '100% Snap-Fit' : 'Mixto Tornillos'}
+              {generated.assemblySystem === 'snap-fit'
+                ? '100% Snap-Fit'
+                : generated.assemblySystem === 'hybrid'
+                  ? 'Híbrido'
+                  : 'Mixto Tornillos'}
             </div>
             <div>
               Ancho × Alto:{' '}
@@ -1089,18 +1248,55 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 (cavidad {generated.cavityDepthMm.toFixed(1)} mm)
               </span>
             </div>
-            {generated.assemblySystem === 'snap-fit' ? (
-              <div>
-                LEDs: <span className="text-amber-300">{generated.leds.length}</span> · Pestañas:{' '}
-                <span className="text-[#22d3ee]">{generated.snapTabs.length}</span> · Retenedores:{' '}
-                <span className="text-[#fbbf24]">{generated.acrylicRetainers.length}</span>
-              </div>
-            ) : (
-              <div>
-                LEDs: <span className="text-amber-300">{generated.leds.length}</span> · Tornillos:{' '}
-                <span className="text-[#e2e8f0]">{generated.screws.length}</span>
-              </div>
-            )}
+            <div>
+              LEDs: <span className="text-amber-300">{generated.leds.length}</span>
+              {generated.snapTabs.length > 0 && (
+                <>
+                  {' '}
+                  · Pestañas: <span className="text-[#22d3ee]">{generated.snapTabs.length}</span>
+                </>
+              )}
+              {generated.screws.length > 0 && (
+                <>
+                  {' '}
+                  · Tornillos: <span className="text-[#e2e8f0]">{generated.screws.length}</span>
+                </>
+              )}
+              {generated.retainerPartName && (
+                <>
+                  {' '}
+                  · <span className="text-emerald-300">{generated.retainerPartName}</span>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Component Isolation Bar */}
+        {generated && viewMode === '3d' && (
+          <div className="absolute top-3 left-3 flex items-center gap-0.5 p-0.5 rounded bg-[#141820]/92 border border-[#2a313f] text-[9.5px] font-medium">
+            {(
+              [
+                ['all', 'Todo'],
+                ['cuerpo', 'Cuerpo'],
+                ['base', 'Base'],
+                ['acrilico', 'Acrílico'],
+                ...(generated.retainerMesh ? ([['retenedor', 'Retenedor']] as const) : []),
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setIsolatedPart(id)}
+                className={`px-2 py-0.5 rounded cursor-pointer ${
+                  isolatedPart === id
+                    ? 'bg-[#2563eb] text-white'
+                    : 'text-[#94a3b8] hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         )}
 
@@ -1205,11 +1401,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               </span>
             </div>
             <div className="text-[9.5px] text-[#8fa1b9]">
-              {animProgress < 0.45
-                ? 'Paso 1: Acrílico entra desde atrás hacia el labio frontal.'
-                : animProgress < 0.99
-                  ? 'Paso 2: Base posterior avanza hasta encastrar en el cuerpo.'
-                  : 'Bloqueo final alcanzado (movimiento ilustrativo, sin simulación física).'}
+              {animProgress < 0.34
+                ? 'Paso 1/3: Acrílico entra desde atrás hacia el labio frontal.'
+                : animProgress < 0.66
+                  ? 'Paso 2/3: Aro retenedor XY se asienta detrás del acrílico.'
+                  : animProgress < 0.99
+                    ? 'Paso 3/3: Base + LEDs avanzan por la guía hasta el bloqueo.'
+                    : 'Secuencia completa (animación ilustrativa, sin simulación física).'}
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -1251,8 +1449,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
         {/* Selected Component HUD */}
         {selectedComponent && (
-          <div className="absolute top-3 left-3 bg-[#15181e]/92 border border-[#3b82f6]/50 rounded px-2.5 py-1.5 text-[11px] text-[#dbeafe] flex items-center gap-2">
-            <Eye className="w-3.5 h-3.5 text-[#60a5fa]" />
+          <div className="absolute top-11 left-3 bg-[#15181e]/92 border border-[#3b82f6]/50 rounded px-2.5 py-1 text-[10px] text-[#dbeafe] flex items-center gap-1.5">
+            <Eye className="w-3 h-3 text-[#60a5fa]" />
             <span>
               Seleccionado: <strong className="uppercase">{selectedComponent}</strong>
             </span>

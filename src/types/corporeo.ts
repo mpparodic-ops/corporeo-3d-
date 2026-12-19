@@ -71,12 +71,20 @@ export interface DxfParseResult {
   errors: string[];
 }
 
-export type AssemblySystem = 'mixed-screws' | 'snap-fit';
+export type AssemblySystem = 'mixed-screws' | 'snap-fit' | 'hybrid';
 export type FasteningMode = 'radial-perimeter' | 'axial-rear';
 export type ScrewStandard = 'M2.5' | 'M3' | 'M4' | 'custom';
 export type LedOrientation = 'auto' | 'horizontal' | 'vertical';
 export type CableExitZone = 'bottom' | 'center' | 'top' | 'left' | 'right' | 'none';
 export type PrintMaterial = 'PLA' | 'PETG' | 'ABS' | 'ASA';
+export type PrinterProfileId = 'standard-fdm' | 'precision-corexy' | 'draft-fast' | 'custom';
+export type AcrylicRetentionMode =
+  | 'none-step-only'
+  | 'integrated-clips'
+  | 'retaining-frame'
+  | 'segmented-retainers';
+export type EnvironmentProtectionMode = 'interior' | 'exterior-protected' | 'exterior-rain';
+export type GasketType = 'none' | 'eva-foam' | 'silicone-cord';
 
 export interface CorporeoParams {
   // Sistema constructivo
@@ -97,15 +105,16 @@ export interface CorporeoParams {
   curveResolution: number;
   minGeometryRadiusMm: number;
 
-  // Acrílico frontal
+  // Acrílico frontal y retención
   acrylicThicknessMm: number;
   acrylicStepWidthMm: number;
   acrylicRebateDepthMm: number;
   acrylicLipHeightMm: number;
   acrylicLateralClearanceMm: number;
   acrylicDimensionalCompMm: number;
+  acrylicRetentionMode: AcrylicRetentionMode;
 
-  // Retenedores elásticos del acrílico (Sistema Snap-Fit)
+  // Retenedores elásticos / independientes del acrílico
   acrylicRetainerCount: number;
   acrylicRetainerWidthMm: number;
   acrylicRetainerLengthMm: number;
@@ -114,7 +123,15 @@ export interface CorporeoParams {
   acrylicReleaseDepthMm: number;
   acrylicRetainerSpacingMm: number;
 
-  // Base posterior, encastre y tornillos (Sistema Mixto)
+  // Guiado perimetral escalonado (machihembrado Base <-> Cuerpo)
+  guideEnabled: boolean;
+  guideDepthMm: number;
+  guideChamferMm: number;
+  guideLateralClearanceMm: number;
+  guideAxialClearanceMm: number;
+  guideReliefGrooveMm: number;
+
+  // Base posterior, encastre y tornillos (Sistema Mixto / Híbrido)
   baseThicknessMm: number;
   interlockWidthMm: number;
   interlockHeightMm: number;
@@ -127,6 +144,7 @@ export interface CorporeoParams {
   useHeatSetInserts: boolean;
   screwSpacingMm: number;
   wallSafetyMarginMm: number;
+  screwCountersinkMm: number;
   orientBaseFlatForExport: boolean;
 
   // Sistema Snap-Fit Perimetral (Base <-> Cuerpo)
@@ -141,6 +159,30 @@ export interface CorporeoParams {
   snapClearanceMm: number;
   snapTabSpacingMm: number;
   snapCornerDistanceMm: number;
+  snapRootTaperRatio: number; // 1.0 = uniform, 1.35 = root 35% thicker than flex tip (reduces peak stress)
+  snapRootFilletMm: number; // stepped fillet transition height at cantilever root
+
+  // Sistema de acceso de liberación y desmontaje
+  releaseSlotWidthMm: number;
+  releaseSlotDepthMm: number;
+  allowExternalReleaseWindows: boolean;
+
+  // Sellado, protección exterior, drenaje y ventilación
+  environmentMode: EnvironmentProtectionMode;
+  gasketType: GasketType;
+  sealLapHeightMm: number;
+  sealGasketGrooveMm: number;
+  drainageSlotCount: number;
+  ventilationSlotCount: number;
+
+  // Tolerancias independientes y perfil de fabricación
+  printerProfile: PrinterProfileId;
+  printerToleranceMm: number;
+  shrinkageCompMm: number;
+  slidingClearanceMm: number;
+  safetyFactorTarget: number;
+  serviceTempC: number;
+  expectedCycles: number;
 
   // Iluminación LED
   ledLengthMm: number;
@@ -162,8 +204,10 @@ export interface CorporeoParams {
   maxPrintHeightMm: number;
   printMaterial: PrintMaterial;
   nozzleDiameterMm: number;
+  extrusionWidthMm: number;
   layerHeightMm: number;
   perimetersCount: number;
+  infillPercent: number;
 }
 
 export interface TransferableMeshData {
@@ -199,6 +243,7 @@ export interface SnapTabPlacement {
   widthMm: number;
   lengthMm: number;
   thicknessMm: number;
+  rootThicknessMm: number;
   retentionHeightMm: number;
   pocketDepthMm: number;
   clearanceMm: number;
@@ -208,7 +253,10 @@ export interface SnapTabPlacement {
   zTipMm: number;
   zCatchMm: number;
   strainPercent: number;
+  effectiveStrainPercent: number; // incl. Kt, taper & deflection adjustment
   maxAllowableStrainPercent: number;
+  safetyFactor: number;
+  delaminationRisk: 'bajo' | 'medio' | 'alto';
   adaptedToCurve: boolean;
   isCounterform: boolean;
   hasHousingMatch: boolean;
@@ -232,20 +280,78 @@ export interface AcrylicRetainerPlacement {
   zTipMm: number;
   strainPercent: number;
   maxAllowableStrainPercent: number;
+  safetyFactor: number;
+  printOrientation: 'XY' | 'Z';
   adaptedToCurve: boolean;
   valid: boolean;
+}
+
+export interface ReleasePoint {
+  id: string;
+  kind: 'pry-notch' | 'external-window' | 'retainer-release';
+  position: Vec3;
+  normal: Vec2;
+  widthMm: number;
+  depthMm: number;
+  description: string;
+}
+
+export interface DistributionDiagnostic {
+  zone: string;
+  contourIndex: number;
+  isCounterform: boolean;
+  reason: 'esquina' | 'curvatura' | 'sin-espacio-flexion' | 'espaciado' | 'profundidad' | 'pared-fina';
+  position: Vec2;
+  detail: string;
+}
+
+export interface ThicknessMeasurement {
+  id: string;
+  label: string;
+  measuredMm: number;
+  requiredMinMm: number;
+  passed: boolean;
+  location: Vec3;
+  note: string;
+}
+
+export interface MechanicalEvaluationReport {
+  material: PrintMaterial;
+  sourceNote: string;
+  uncertaintyLevel: 'media' | 'alta';
+  baseTabStrainNominalPct: number;
+  baseTabStrainEffectivePct: number;
+  baseTabSafetyFactor: number;
+  baseTabDelaminationRisk: 'bajo' | 'medio' | 'alto';
+  acrylicRetainerStrainPct: number;
+  acrylicRetainerSafetyFactor: number;
+  acrylicRetainerOrientation: 'XY' | 'Z' | 'N/A';
+  stressConcentrationKt: number;
+  taperReductionFactor: number;
+  tempDeratingFactor: number;
+  cycleDeratingFactor: number;
+  anisotropyFactor: number;
+  warnings: string[];
 }
 
 export interface VirtualAssemblyCheckItem {
   id: string;
   label: string;
+  category: 'geometric' | 'mechanical' | 'physical';
   passed: boolean;
   severity: ValidationSeverity;
+  measured?: string;
+  required?: string;
+  recommendation?: string;
+  confidence: 'alta' | 'media' | 'baja' | 'sin-ensayo';
   detail: string;
 }
 
 export interface VirtualAssemblyReport {
   compatible: boolean;
+  geometricStatus: ValidationSeverity;
+  mechanicalStatus: ValidationSeverity;
+  physicalStatus: 'pending-physical-test';
   checks: VirtualAssemblyCheckItem[];
   matchedTabsCount: number;
   requestedTabsCount: number;
@@ -256,6 +362,8 @@ export interface VirtualAssemblyReport {
   interferenceFree: boolean;
   lockPositionOk: boolean;
   disassemblyFeasible: boolean;
+  residualWallsOk: boolean;
+  physicalProtocol: string[];
 }
 
 export interface LedPlacement {
@@ -274,18 +382,27 @@ export type ComponentId =
   | 'cuerpo'
   | 'base'
   | 'acrilico'
+  | 'retenedor'
   | 'tornillos'
   | 'leds'
   | 'pestanas'
   | 'alojamientos'
-  | 'retenedores';
+  | 'retenedores'
+  | 'guiado'
+  | 'liberacion'
+  | 'sellado';
 
 export interface ValidationIssue {
   id: string;
   component: ComponentId | 'dxf' | 'impresion' | 'general';
+  category?: 'geometric' | 'mechanical' | 'physical';
   severity: ValidationSeverity;
   title: string;
   detail: string;
+  measured?: string;
+  required?: string;
+  recommendation?: string;
+  confidence?: 'alta' | 'media' | 'baja' | 'sin-ensayo';
   location?: Vec3;
 }
 
@@ -293,23 +410,34 @@ export interface GeneratedLetterResult {
   letterId: string;
   letterName: string;
   assemblySystem: AssemblySystem;
+  acrylicRetentionMode: AcrylicRetentionMode;
   bbox2D: BoundingBox2D;
   cavityDepthMm: number;
   bodyMesh: TransferableMeshData | null;
   bodyExportMesh: TransferableMeshData | null; // front-face-down Z=0 print orientation
   baseMesh: TransferableMeshData | null;
-  baseExportMesh: TransferableMeshData | null; // optionally Z=0 flat-oriented for printing
+  baseExportMesh: TransferableMeshData | null; // flat-oriented at Z=0 for printing
   acrylicMesh: TransferableMeshData | null; // visual reference only, not STL exported
   acrylicPolygons: Vec2[][]; // exact 2D polygons in mm for DXF export
   acrylicAreaMm2: number;
   acrylicSupportAreaMm2: number;
+  retainerMesh: TransferableMeshData | null; // standalone RETENEDOR.stl (frame) or aux clips
+  retainerExportMesh: TransferableMeshData | null; // Z=0 flat print orientation (optimal XY layers!)
+  retainerPartName: 'RETENEDOR' | 'COMPONENTES_AUXILIARES' | null;
   screws: ScrewPlacement[];
   screwHardwareMesh: TransferableMeshData | null;
   snapTabs: SnapTabPlacement[];
   acrylicRetainers: AcrylicRetainerPlacement[];
+  releasePoints: ReleasePoint[];
+  distributionDiagnostics: DistributionDiagnostic[];
+  thicknessMeasurements: ThicknessMeasurement[];
+  mechanicalReport: MechanicalEvaluationReport | null;
   snapTabsHighlightMesh: TransferableMeshData | null;
   snapHousingsHighlightMesh: TransferableMeshData | null;
   acrylicRetainersHighlightMesh: TransferableMeshData | null;
+  guideHighlightMesh: TransferableMeshData | null;
+  releaseHighlightMesh: TransferableMeshData | null;
+  sealHighlightMesh: TransferableMeshData | null;
   virtualAssembly: VirtualAssemblyReport | null;
   leds: LedPlacement[];
   ledTotalPowerW: number;
@@ -325,20 +453,25 @@ export interface ComponentVisibility {
   cuerpo: boolean;
   base: boolean;
   acrilico: boolean;
+  retenedor: boolean;
   tornillos: boolean;
   leds: boolean;
   pestanas: boolean;
   alojamientos: boolean;
   retenedores: boolean;
+  guiado: boolean;
+  liberacion: boolean;
+  sellado: boolean;
 }
 
 export type RightTabId =
   | 'geometria'
-  | 'acrilico'
   | 'paredes'
   | 'base'
+  | 'acrilico'
+  | 'material'
+  | 'proteccion'
   | 'led'
-  | 'impresion'
   | 'exportacion';
 
 export type CameraPreset =
@@ -349,6 +482,19 @@ export type CameraPreset =
   | 'side'
   | 'tab-detail'
   | 'housing-detail';
+
+export interface SavedManufacturingProfile {
+  id: string;
+  name: string;
+  material: PrintMaterial;
+  printerProfile: PrinterProfileId;
+  snapClearanceMm: number;
+  guideLateralClearanceMm: number;
+  acrylicLateralClearanceMm: number;
+  printerToleranceMm: number;
+  notes: string;
+  updatedAt: string;
+}
 
 export interface SavedProject {
   version: 1;

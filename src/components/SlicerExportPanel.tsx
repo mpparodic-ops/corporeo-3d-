@@ -101,7 +101,7 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
 
   return (
     <div className="flex flex-col gap-2.5 pt-2 border-t border-[#252b35]">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
         Exportar para Impresión 3D
       </h3>
 
@@ -120,14 +120,14 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
           </div>
           <div className="flex justify-between">
             <span className="text-[#8a9bb3]">Letra (2D × prof.):</span>
-            <span className="font-mono text-[#e2e8f0]">
+            <span className="font-mono text-[#F8FAFC]">
               {generated.bbox2D.width.toFixed(0)}×{generated.bbox2D.height.toFixed(0)}×
               {params.totalDepthMm.toFixed(0)} mm
             </span>
           </div>
           <div className="flex justify-between">
             <span className="text-[#8a9bb3]">Piezas / Avisos:</span>
-            <span className="font-mono text-[#e2e8f0]">
+            <span className="font-mono text-[#F8FAFC]">
               {layout?.items.length ?? 0} STL · {warningCount} aviso{warningCount === 1 ? '' : 's'}
             </span>
           </div>
@@ -277,32 +277,32 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
         type="button"
         disabled={!generated?.canExportStl}
         onClick={onExportFullProjectZip}
-        className="w-full py-2.5 px-3 rounded bg-[#2563eb] hover:bg-[#1d4ed8] disabled:opacity-40 text-[11.5px] font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full py-2.5 px-3 rounded mp-gradient-btn disabled:opacity-40 text-[11.5px] font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
       >
         <FolderArchive className="w-4 h-4 shrink-0" />
         <span>EXPORTAR PROYECTO COMPLETO (PDF + 3MF + STL)</span>
       </button>
 
       {/* Individual files */}
-      <div className="flex flex-col gap-1 pt-1 border-t border-[#232830]">
+      <div className="flex flex-col gap-1 pt-1 border-t border-[rgba(148,163,184,0.14)]">
         <button
           type="button"
           disabled={!generated?.canExportStl}
           onClick={onExportBodyStl}
-          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
+          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#F8FAFC] flex items-center justify-between cursor-pointer"
         >
           <span className="truncate">{exportNames.bodyStl}</span>
-          <Download className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
+          <Download className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
         </button>
 
         <button
           type="button"
           disabled={!generated?.canExportStl}
           onClick={onExportBaseStl}
-          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
+          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#F8FAFC] flex items-center justify-between cursor-pointer"
         >
           <span className="truncate">{exportNames.baseStl}</span>
-          <Download className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
+          <Download className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
         </button>
 
         {generated?.retainerExportMesh && generated.retainerPartName && (
@@ -321,7 +321,7 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
           type="button"
           disabled={!generated || generated.acrylicPolygons.length === 0}
           onClick={onExportAcrylicDxf}
-          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
+          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#F8FAFC] flex items-center justify-between cursor-pointer"
         >
           <span className="truncate">{exportNames.acrylicDxf}</span>
           <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -331,17 +331,17 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
           type="button"
           disabled={!generated?.canExportStl}
           onClick={onExport3mf}
-          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
+          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#F8FAFC] flex items-center justify-between cursor-pointer"
         >
           <span className="truncate">{exportNames.threeMf}</span>
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
         </button>
 
         <button
           type="button"
           disabled={!generated}
           onClick={onExportHardwareTxt}
-          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
+          className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[10.5px] font-medium text-[#F8FAFC] flex items-center justify-between cursor-pointer"
         >
           <span className="truncate">Memoria Técnica & Protocolo (.txt)</span>
           <FileSpreadsheet className="w-3.5 h-3.5 text-[#94a3b8] shrink-0" />
@@ -371,7 +371,7 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
             type="button"
             disabled={isExportingAll}
             onClick={onExportAllLettersZip}
-            className="w-full py-2 px-3 rounded bg-[#1b2230] hover:bg-[#232d40] border border-[#334155] disabled:opacity-45 text-[11px] font-medium text-[#93c5fd] cursor-pointer"
+            className="w-full py-2 px-3 rounded bg-[#1b2230] hover:bg-[#232d40] border border-[rgba(148,163,184,0.24)] disabled:opacity-45 text-[11px] font-medium text-[#7DD3FC] cursor-pointer"
           >
             {isExportingAll
               ? 'Generando ZIP completo...'

@@ -189,7 +189,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
         <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
           Configuración de Fabricación
         </h2>
-        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#1d2738] text-[#93c5fd] border border-[#2f415d]">
+        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#1d2738] text-[#7DD3FC] border border-[#2f415d]">
           {activeProfile?.calibratedPhysically ? 'CALIBRADO' : 'EST. INICIAL'}
         </span>
       </div>
@@ -256,14 +256,14 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             value={params.filamentBrand}
             onChange={(e) => onUpdateParams({ filamentBrand: e.target.value })}
             placeholder="Marca / lote (ej. eSUN PLA+ Negro)"
-            className="bg-[#151a23] border border-[#2a3344] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
+            className="bg-[#151a23] border border-[#2a3344] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
           />
           <input
             type="text"
             value={params.slicerProfileName}
             onChange={(e) => onUpdateParams({ slicerProfileName: e.target.value })}
             placeholder="Perfil de laminación de referencia"
-            className="bg-[#151a23] border border-[#2a3344] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
+            className="bg-[#151a23] border border-[#2a3344] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
           />
         </div>
       </div>
@@ -282,7 +282,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
               notify(`Perfil aplicado: ${found.name}`);
             }
           }}
-          className="bg-[#171c26] border border-[#2e384b] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
+          className="bg-[#171c26] border border-[#2e384b] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
         >
           {profiles.map((p) => (
             <option key={p.id} value={p.id}>
@@ -298,7 +298,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             type="button"
             title="Guardar cambios en perfil actual"
             onClick={handleSaveCurrent}
-            className="py-1 rounded bg-[#1d2d45] hover:bg-[#273d5d] border border-[#34507a] text-[#93c5fd] flex items-center justify-center cursor-pointer"
+            className="py-1 rounded bg-[#1d2d45] hover:bg-[#273d5d] border border-[#34507a] text-[#7DD3FC] flex items-center justify-center cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
           </button>
@@ -394,7 +394,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
       </div>
 
       {/* Print Parameters */}
-      <div className="pt-1.5 border-t border-[#232830] flex flex-col gap-1">
+      <div className="pt-1.5 border-t border-[rgba(148,163,184,0.14)] flex flex-col gap-1">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8fa1b9]">
           Parámetros de Impresión (Laminador)
         </span>
@@ -588,7 +588,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
       </div>
 
       {/* Bed Dimensions */}
-      <div className="pt-1 border-t border-[#232830] flex flex-col gap-1">
+      <div className="pt-1 border-t border-[rgba(148,163,184,0.14)] flex flex-col gap-1">
         <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8fa1b9]">
           Volumen de Cama y Exportación
         </span>
@@ -630,7 +630,7 @@ export const ManufacturingConfigPanel: React.FC<ManufacturingConfigPanelProps> =
             type="checkbox"
             checked={params.orientBaseFlatForExport}
             onChange={(e) => onUpdateParams({ orientBaseFlatForExport: e.target.checked })}
-            className="accent-[#3b82f6]"
+            className="accent-[#38BDF8]"
           />
         </label>
       </div>

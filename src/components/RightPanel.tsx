@@ -110,11 +110,11 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const currentHeight = generated?.bbox2D.height ?? activeLetter?.bbox.height ?? params.targetHeightMm;
 
   return (
-    <aside className="w-80 lg:w-92 bg-[#16191e] border-l border-[#272c35] flex flex-col shrink-0 overflow-hidden select-none">
+    <aside className="w-80 lg:w-92 bg-[#121A33]/92 border-l border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
       {/* Compact 3-option Assembly System bar */}
-      <div className="bg-[#12151b] border-b border-[#272c35] px-2.5 py-2 flex flex-col gap-1.5 shrink-0">
+      <div className="bg-[#0D1326] border-b border-[rgba(148,163,184,0.18)] px-2.5 py-2 flex flex-col gap-1.5 shrink-0">
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#93c5fd]">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#7DD3FC]">
             Sistema de Ensamblaje
           </span>
           <button
@@ -133,11 +133,11 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             onClick={() => onSelectAssemblySystem('mixed-screws')}
             className={`px-1.5 py-1.5 rounded border text-[9.5px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
               params.assemblySystem === 'mixed-screws'
-                ? 'bg-[#1d283a] border-[#3b82f6] text-white'
-                : 'bg-[#161a21] border-[#272e3a] text-[#8c98ab] hover:text-white'
+                ? 'bg-[#1d283a] border-[#38BDF8] text-white'
+                : 'bg-[#121A33]/92 border-[#272e3a] text-[#8c98ab] hover:text-white'
             }`}
           >
-            <Wrench className="w-3 h-3 text-[#60a5fa] shrink-0" />
+            <Wrench className="w-3 h-3 text-[#38BDF8] shrink-0" />
             <span className="truncate">A · Mixto</span>
           </button>
           <button
@@ -146,7 +146,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             className={`px-1.5 py-1.5 rounded border text-[9.5px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
               params.assemblySystem === 'snap-fit'
                 ? 'bg-[#132924] border-[#10b981] text-white'
-                : 'bg-[#161a21] border-[#272e3a] text-[#8c98ab] hover:text-white'
+                : 'bg-[#121A33]/92 border-[#272e3a] text-[#8c98ab] hover:text-white'
             }`}
           >
             <Layers className="w-3 h-3 text-[#34d399] shrink-0" />
@@ -158,7 +158,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             className={`px-1.5 py-1.5 rounded border text-[9.5px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
               params.assemblySystem === 'hybrid'
                 ? 'bg-[#2b2210] border-[#f59e0b] text-white'
-                : 'bg-[#161a21] border-[#272e3a] text-[#8c98ab] hover:text-white'
+                : 'bg-[#121A33]/92 border-[#272e3a] text-[#8c98ab] hover:text-white'
             }`}
           >
             <ShieldPlus className="w-3 h-3 text-[#fbbf24] shrink-0" />
@@ -177,7 +177,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       )}
 
       {/* 8-tab technical selector */}
-      <div className="grid grid-cols-4 gap-px bg-[#242933] border-b border-[#272c35] shrink-0">
+      <div className="grid grid-cols-4 gap-px bg-[rgba(148,163,184,0.12)] border-b border-[rgba(148,163,184,0.18)] shrink-0">
         {TABS.map((tab) => {
           const active = tab.id === activeTab;
           return (
@@ -185,14 +185,15 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               key={tab.id}
               type="button"
               onClick={() => onTabChange(tab.id)}
-              className={`py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-medium transition-colors cursor-pointer ${
+              className={`relative py-2 px-1 flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-medium transition-colors cursor-pointer ${
                 active
-                  ? 'bg-[#1e2532] text-[#60a5fa] border-b-2 border-[#3b82f6]'
-                  : 'bg-[#16191e] text-[#8b97a9] hover:text-[#d1dae6] hover:bg-[#1a1e25]'
+                  ? 'bg-[#182240] text-[#F8FAFC]'
+                  : 'bg-[#121A33]/92 text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
               }`}
             >
-              {tab.icon}
+              <span className={active ? 'text-[#38BDF8]' : ''}>{tab.icon}</span>
               <span className="truncate max-w-full">{tab.label}</span>
+              {active && <span className="absolute bottom-0 left-0 right-0 h-[2px] mp-gradient-bar" />}
             </button>
           );
         })}
@@ -206,14 +207,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               Parámetros Generales
             </h2>
 
-            <div className="flex flex-col gap-1 py-1 border-b border-[#232830]">
+            <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
               <label className="text-[11px] font-medium text-[#b8c2d0]">Modo de escala</label>
               <select
                 value={params.scaleMode}
                 onChange={(e) =>
                   onUpdateParams({ scaleMode: e.target.value as 'targetHeight' | 'native' })
                 }
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
               >
                 <option value="targetHeight">Altura de referencia (proporcional)</option>
                 <option value="native">Escala 1:1 directa del DXF</option>
@@ -256,9 +257,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ totalDepthMm: v })}
             />
 
-            <div className="flex items-center justify-between text-[11px] py-1.5 px-2 rounded bg-[#121417] border border-[#242933]">
+            <div className="flex items-center justify-between text-[11px] py-1.5 px-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)]">
               <span className="text-[#8e9aad]">Profundidad útil cavidad</span>
-              <span className="font-mono text-[#60a5fa]">
+              <span className="font-mono text-[#38BDF8]">
                 {(generated?.cavityDepthMm ?? 0).toFixed(1)} mm
               </span>
             </div>
@@ -320,16 +321,16 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ extrusionWidthMm: v })}
             />
 
-            <div className="p-2 rounded bg-[#121417] border border-[#242933] text-[10px] font-mono text-[#9fb0c7] flex flex-col gap-0.5">
+            <div className="p-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)] text-[10px] font-mono text-[#9fb0c7] flex flex-col gap-0.5">
               <div className="flex justify-between">
                 <span>Pared / extrusión:</span>
-                <span className="text-[#e2e8f0]">
+                <span className="text-[#F8FAFC]">
                   {(params.wallThicknessMm / Math.max(0.2, params.extrusionWidthMm)).toFixed(1)} líneas
                 </span>
               </div>
               <div className="flex justify-between">
                 <span>Pared mín. tras cavidad:</span>
-                <span className="text-[#e2e8f0]">
+                <span className="text-[#F8FAFC]">
                   {Math.max(0, params.wallThicknessMm - params.snapPocketDepthMm).toFixed(2)} mm
                 </span>
               </div>
@@ -595,7 +596,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             {/* Screwed interlock & fasteners (Option A & Option C Hybrid) */}
             {isScrewedLike && (
               <div className="p-2 rounded bg-[#141923] border border-[#2a3345] flex flex-col gap-1.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
                   {params.assemblySystem === 'hybrid'
                     ? 'Tornillos de seguridad (Bloqueo Híbrido)'
                     : 'Encastre perimetral y Tornillería'}
@@ -627,14 +628,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                       step={0.05}
                       onChange={(v) => onUpdateParams({ interlockClearanceMm: v })}
                     />
-                    <div className="flex flex-col gap-1 py-1 border-b border-[#232830]">
+                    <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
                       <label className="text-[10.5px] text-[#b8c2d0]">Sistema de fijación</label>
                       <select
                         value={params.fasteningMode}
                         onChange={(e) =>
                           onUpdateParams({ fasteningMode: e.target.value as FasteningMode })
                         }
-                        className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
+                        className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
                       >
                         <option value="radial-perimeter">Perimetral al encastre</option>
                         <option value="axial-rear">Axial posterior</option>
@@ -663,7 +664,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                         });
                       }
                     }}
-                    className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
+                    className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
                   >
                     <option value="M2.5">M2.5 (Estándar mini)</option>
                     <option value="M3">M3 (Recomendado)</option>
@@ -692,7 +693,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                           : {}),
                       });
                     }}
-                    className="accent-[#3b82f6]"
+                    className="accent-[#38BDF8]"
                   />
                 </label>
 
@@ -747,12 +748,12 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             )}
 
-            <div className="flex flex-col gap-1 py-1 border-t border-[#232830]">
+            <div className="flex flex-col gap-1 py-1 border-t border-[rgba(148,163,184,0.14)]">
               <label className="text-[11px] font-medium text-[#b8c2d0]">Zona salida de cable</label>
               <select
                 value={params.cableExitZone}
                 onChange={(e) => onUpdateParams({ cableExitZone: e.target.value as CableExitZone })}
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
               >
                 <option value="bottom">Inferior (recomendado)</option>
                 <option value="center">Centro</option>
@@ -788,7 +789,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onChange={(e) =>
                   onUpdateParams({ acrylicRetentionMode: e.target.value as AcrylicRetentionMode })
                 }
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
+                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[10.5px] text-[#F8FAFC] outline-none"
               >
                 <option value="none-step-only">Solo escalón (clásico / Opción A)</option>
                 <option value="retaining-frame">
@@ -928,14 +929,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             )}
 
             {generated && (
-              <div className="p-2 rounded bg-[#121417] border border-[#242933] text-[10px] font-mono flex flex-col gap-0.5 text-[#9aa6b8]">
+              <div className="p-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)] text-[10px] font-mono flex flex-col gap-0.5 text-[#9aa6b8]">
                 <div className="flex justify-between">
                   <span>Área acrílico:</span>
-                  <span className="text-[#e2e8f0]">{generated.acrylicAreaMm2.toFixed(1)} mm²</span>
+                  <span className="text-[#F8FAFC]">{generated.acrylicAreaMm2.toFixed(1)} mm²</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Superficie apoyo:</span>
-                  <span className="text-[#e2e8f0]">
+                  <span className="text-[#F8FAFC]">
                     {generated.acrylicSupportAreaMm2.toFixed(1)} mm²
                   </span>
                 </div>
@@ -966,14 +967,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <strong>NO equivale a certificación IP65/IP67.</strong>
             </div>
 
-            <div className="flex flex-col gap-1 py-1 border-b border-[#232830]">
+            <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
               <label className="text-[11px] font-medium text-[#b8c2d0]">Ambiente de instalación</label>
               <select
                 value={params.environmentMode}
                 onChange={(e) =>
                   onUpdateParams({ environmentMode: e.target.value as EnvironmentProtectionMode })
                 }
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
               >
                 <option value="interior">Interior (seco)</option>
                 <option value="exterior-protected">Exterior protegido (bajo techo)</option>
@@ -981,12 +982,12 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </select>
             </div>
 
-            <div className="flex flex-col gap-1 py-1 border-b border-[#232830]">
+            <div className="flex flex-col gap-1 py-1 border-b border-[rgba(148,163,184,0.14)]">
               <label className="text-[11px] font-medium text-[#b8c2d0]">Junta perimetral en base</label>
               <select
                 value={params.gasketType}
                 onChange={(e) => onUpdateParams({ gasketType: e.target.value as GasketType })}
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+                className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
               >
                 <option value="none">Sin junta</option>
                 <option value="eva-foam">Burlete / espuma EVA</option>
@@ -1053,7 +1054,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   });
                 }
               }}
-              className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+              className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
             >
               <option value="" disabled>
                 Aplicar módulo comercial...
@@ -1117,7 +1118,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             <select
               value={params.ledOrientation}
               onChange={(e) => onUpdateParams({ ledOrientation: e.target.value as LedOrientation })}
-              className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[11px] text-[#e2e8f0] outline-none"
+              className="bg-[#0B1020] border border-[rgba(148,163,184,0.2)] rounded px-2 py-1 text-[11px] text-[#F8FAFC] outline-none"
             >
               <option value="auto">Automática multi-ángulo</option>
               <option value="horizontal">Solo horizontal (0°)</option>
@@ -1150,8 +1151,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               onChange={(v) => onUpdateParams({ ledPowerW: v })}
             />
 
-            <div className="p-2.5 rounded bg-[#121417] border border-[#263142] flex flex-col gap-0.5 text-[10px] font-mono text-[#b4c0d0]">
-              <div className="flex items-center gap-1.5 text-[#60a5fa] font-sans font-semibold mb-0.5 text-[10.5px]">
+            <div className="p-2.5 rounded bg-[#0B1020] border border-[#263142] flex flex-col gap-0.5 text-[10px] font-mono text-[#b4c0d0]">
+              <div className="flex items-center gap-1.5 text-[#38BDF8] font-sans font-semibold mb-0.5 text-[10.5px]">
                 <Cpu className="w-3.5 h-3.5" />
                 <span>Cálculo eléctrico</span>
               </div>
@@ -1187,7 +1188,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 distributionDiagnostics={generated.distributionDiagnostics}
               />
             ) : (
-              <div className="p-3 rounded bg-[#121417] border border-[#252b35] text-[11px] text-[#7c889b]">
+              <div className="p-3 rounded bg-[#0B1020] border border-[#252b35] text-[11px] text-[#94A3B8]">
                 Importa un archivo DXF para generar y validar las piezas.
               </div>
             )}

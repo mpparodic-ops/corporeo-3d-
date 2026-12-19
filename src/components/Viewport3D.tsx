@@ -10,7 +10,6 @@ import {
   Eye,
   Focus,
   Layers,
-  Maximize2,
   Pause,
   Play,
   RotateCcw,
@@ -19,6 +18,7 @@ import {
   Scissors,
   XCircle,
 } from 'lucide-react';
+import { MetaPixelLogo } from './ui/MetaPixelLogo';
 import type {
   CameraPreset,
   ComponentId,
@@ -705,7 +705,7 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
 
   return (
     <div className="w-full h-full bg-[#0e1115] flex flex-col items-center justify-center p-4 overflow-hidden">
-      <div className="w-full h-full border border-[#242a34] rounded bg-[#12151b] relative flex items-center justify-center">
+      <div className="w-full h-full border border-[#242a34] rounded bg-[#0D1326] relative flex items-center justify-center">
         <svg viewBox={viewBox} className="w-full h-full max-h-full">
           {/* Letter closed contours */}
           {activeLetter &&
@@ -829,7 +829,7 @@ const Dxf2DView: React.FC<Dxf2DViewProps> = ({ dxfResult, generated }) => {
         </svg>
 
         {/* Legend */}
-        <div className="absolute bottom-3 right-3 bg-[#16191e]/92 border border-[#282f3b] rounded px-2.5 py-1.5 text-[10px] text-[#b4c0d1] flex flex-wrap gap-2.5 max-w-lg justify-end">
+        <div className="absolute bottom-3 right-3 bg-[#121A33]/92/92 border border-[#282f3b] rounded px-2.5 py-1.5 text-[10px] text-[#b4c0d1] flex flex-wrap gap-2.5 max-w-lg justify-end">
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-0.5 bg-[#3b82f6]" /> Contorno DXF
           </span>
@@ -942,10 +942,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   return (
     <main className="flex-1 flex flex-col min-w-0 bg-[#101317] relative overflow-hidden">
       {/* Viewport toolbar */}
-      <div className="min-h-10 py-1 bg-[#16191e]/95 border-b border-[#272c35] px-2.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 select-none">
+      <div className="min-h-10 py-1 bg-[#121A33]/92/95 border-b border-[rgba(148,163,184,0.18)] px-2.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 select-none">
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 3D / 2D Toggle */}
-          <div className="flex rounded bg-[#111419] border border-[#282e39] p-0.5">
+          <div className="flex rounded bg-[#0B1020] border border-[#282e39] p-0.5">
             <button
               type="button"
               onClick={() => setViewMode('3d')}
@@ -996,8 +996,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                   }}
                   className={`px-2 py-1 rounded text-[10px] font-medium cursor-pointer ${
                     preset === id
-                      ? 'bg-[#212938] text-[#60a5fa] border border-[#3b82f6]/40'
-                      : 'text-[#8e9aad] hover:text-[#e2e8f0] hover:bg-[#1e232b]'
+                      ? 'bg-[#212938] text-[#38BDF8] border border-[#38BDF8]/40'
+                      : 'text-[#8e9aad] hover:text-[#F8FAFC] hover:bg-[#182240]/90'
                   }`}
                 >
                   {label}
@@ -1018,7 +1018,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 className={`px-2 py-1 rounded text-[10px] font-semibold border flex items-center gap-1 cursor-pointer ${
                   inspectionMode
                     ? 'bg-[#122e36] border-[#22d3ee]/60 text-[#67e8f9]'
-                    : 'bg-[#111419] border-[#282e39] text-[#94a3b8] hover:text-white'
+                    : 'bg-[#0B1020] border-[#282e39] text-[#94a3b8] hover:text-white'
                 }`}
               >
                 <ScanSearch className="w-3 h-3" />
@@ -1033,7 +1033,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 className={`px-2 py-1 rounded text-[10px] font-medium border flex items-center gap-1 cursor-pointer ${
                   transparentBody
                     ? 'bg-[#261e38] border-[#c084fc]/50 text-[#e9d5ff]'
-                    : 'bg-transparent border-[#282e39] text-[#7c889b] hover:text-[#e2e8f0]'
+                    : 'bg-transparent border-[#282e39] text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 <Eye className="w-3 h-3" />
@@ -1059,7 +1059,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 className={`px-2 py-1 rounded text-[10px] font-medium border flex items-center gap-1 cursor-pointer ${
                   animActive
                     ? 'bg-[#172b22] border-emerald-500/50 text-emerald-300'
-                    : 'bg-transparent border-[#282e39] text-[#7c889b] hover:text-[#e2e8f0]'
+                    : 'bg-transparent border-[#282e39] text-[#94A3B8] hover:text-[#F8FAFC]'
                 }`}
               >
                 <Play className="w-3 h-3" />
@@ -1067,7 +1067,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               </button>
 
               {/* Exploded view toggle + slider */}
-              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#111419] border border-[#282e39]">
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-[#0B1020] border border-[#282e39]">
                 <button
                   type="button"
                   onClick={() => {
@@ -1076,7 +1076,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                     setExploded((v) => !v);
                   }}
                   className={`flex items-center gap-1 text-[11px] font-medium cursor-pointer ${
-                    exploded ? 'text-[#60a5fa]' : 'text-[#94a3b8] hover:text-white'
+                    exploded ? 'text-[#38BDF8]' : 'text-[#94a3b8] hover:text-white'
                   }`}
                 >
                   <Expand className="w-3 h-3" />
@@ -1090,13 +1090,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                     step={1}
                     value={explodeDistance}
                     onChange={(e) => setExplodeDistance(Number(e.target.value))}
-                    className="w-14 h-1 bg-[#282e38] rounded appearance-none cursor-pointer accent-[#3b82f6]"
+                    className="w-14 h-1 bg-[#282e38] rounded appearance-none cursor-pointer accent-[#38BDF8]"
                   />
                 )}
               </div>
 
               {/* Cross-section clipping plane X / Y / Z */}
-              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#111419] border border-[#282e39]">
+              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0B1020] border border-[#282e39]">
                 <Scissors className="w-3 h-3 text-[#f59e0b]" />
                 <select
                   value={clipAxis}
@@ -1104,10 +1104,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                   className="bg-transparent text-[10px] text-[#cbd5e1] outline-none cursor-pointer"
                   title="Plano de corte interactivo"
                 >
-                  <option value="none" className="bg-[#111419]">Sin corte</option>
-                  <option value="x" className="bg-[#111419]">Corte X</option>
-                  <option value="y" className="bg-[#111419]">Corte Y</option>
-                  <option value="z" className="bg-[#111419]">Corte Z</option>
+                  <option value="none" className="bg-[#0B1020]">Sin corte</option>
+                  <option value="x" className="bg-[#0B1020]">Corte X</option>
+                  <option value="y" className="bg-[#0B1020]">Corte Y</option>
+                  <option value="z" className="bg-[#0B1020]">Corte Z</option>
                 </select>
                 {clipAxis !== 'none' && (
                   <input
@@ -1128,8 +1128,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 title="Mostrar área de cama de impresión"
                 className={`px-2 py-1 rounded text-[10px] font-medium border cursor-pointer ${
                   showPrintBed
-                    ? 'bg-[#1d2432] border-[#3b82f6]/40 text-[#93c5fd]'
-                    : 'bg-transparent border-[#282e39] text-[#7c889b]'
+                    ? 'bg-[#1d2432] border-[#38BDF8]/40 text-[#7DD3FC]'
+                    : 'bg-transparent border-[#282e39] text-[#94A3B8]'
                 }`}
               >
                 Cama
@@ -1141,8 +1141,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                 title="Mostrar medidas generales"
                 className={`px-2 py-1 rounded text-[10px] font-medium border flex items-center gap-1 cursor-pointer ${
                   showDimensions
-                    ? 'bg-[#1d2432] border-[#3b82f6]/40 text-[#93c5fd]'
-                    : 'bg-transparent border-[#282e39] text-[#7c889b]'
+                    ? 'bg-[#1d2432] border-[#38BDF8]/40 text-[#7DD3FC]'
+                    : 'bg-transparent border-[#282e39] text-[#94A3B8]'
                 }`}
               >
                 <Ruler className="w-3 h-3" />
@@ -1167,19 +1167,26 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       {/* Main canvas area */}
       <div className="flex-1 relative min-h-0">
         {!dxfResult ? (
-          <div className="w-full h-full flex flex-col items-center justify-center text-center px-6">
-            <div className="w-12 h-12 rounded-lg bg-[#191d24] border border-[#2a303b] flex items-center justify-center mb-3">
-              <Maximize2 className="w-6 h-6 text-[#60a5fa]" />
+          <div className="w-full h-full mp-shell-bg flex flex-col items-center justify-center text-center px-6">
+            <div className="mp-surface-card p-8 max-w-md shadow-[0_20px_56px_rgba(0,0,0,0.45)] flex flex-col items-center gap-4">
+              <MetaPixelLogo
+                variant="badge"
+                size="lg"
+                showTagline
+                appLabel="CORPOREO 3D · CAD FDM"
+              />
+              <div className="pt-3 border-t border-[rgba(148,163,184,0.16)] space-y-1.5">
+                <h2 className="text-[14px] font-semibold text-[#F8FAFC]">
+                  Sin diseño vectorial cargado
+                </h2>
+                <p className="text-[12px] text-[#94A3B8] leading-relaxed">
+                  Elegí el <span className="text-[#7DD3FC] font-medium">Sistema de Ensamblaje</span>{' '}
+                  (Mixto con tornillos, Snap-Fit o Híbrido), importá un archivo{' '}
+                  <span className="font-mono text-[#7DD3FC]">.DXF</span> desde el panel izquierdo o
+                  seleccioná uno de los DXF de prueba en la barra superior.
+                </p>
+              </div>
             </div>
-            <h2 className="text-[14px] font-semibold text-[#e2e8f0] mb-1">
-              Sin diseño vectorial cargado
-            </h2>
-            <p className="text-[12px] text-[#7e8a9c] max-w-md leading-relaxed">
-              Elegí el <span className="text-[#93c5fd] font-medium">Sistema de Ensamblaje</span>{' '}
-              (Mixto con tornillos o 100% Encastrable Snap-Fit), importá un archivo{' '}
-              <span className="font-mono text-[#93c5fd]">.DXF</span> desde el panel izquierdo o
-              seleccioná uno de los DXF de prueba en la barra superior.
-            </p>
           </div>
         ) : viewMode === '2d' ? (
           <Dxf2DView dxfResult={dxfResult} generated={generated} />
@@ -1237,7 +1244,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             </div>
             <div>
               Ancho × Alto:{' '}
-              <span className="text-[#60a5fa]">
+              <span className="text-[#38BDF8]">
                 {generated.bbox2D.width.toFixed(1)} × {generated.bbox2D.height.toFixed(1)} mm
               </span>
             </div>
@@ -1259,7 +1266,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
               {generated.screws.length > 0 && (
                 <>
                   {' '}
-                  · Tornillos: <span className="text-[#e2e8f0]">{generated.screws.length}</span>
+                  · Tornillos: <span className="text-[#F8FAFC]">{generated.screws.length}</span>
                 </>
               )}
               {generated.retainerPartName && (
@@ -1377,7 +1384,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
                     <button
                       type="button"
                       onClick={() => selectPreset('housing-detail')}
-                      className="mt-1 py-1 px-2 rounded bg-[#1d283a] hover:bg-[#27364f] text-[#93c5fd] flex items-center justify-center gap-1 cursor-pointer"
+                      className="mt-1 py-1 px-2 rounded bg-[#1d283a] hover:bg-[#27364f] text-[#7DD3FC] flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Focus className="w-3 h-3" />
                       <span>Enfocar alojamiento</span>
@@ -1449,8 +1456,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
         {/* Selected Component HUD */}
         {selectedComponent && (
-          <div className="absolute top-11 left-3 bg-[#15181e]/92 border border-[#3b82f6]/50 rounded px-2.5 py-1 text-[10px] text-[#dbeafe] flex items-center gap-1.5">
-            <Eye className="w-3 h-3 text-[#60a5fa]" />
+          <div className="absolute top-11 left-3 bg-[#15181e]/92 border border-[#38BDF8]/50 rounded px-2.5 py-1 text-[10px] text-[#dbeafe] flex items-center gap-1.5">
+            <Eye className="w-3 h-3 text-[#38BDF8]" />
             <span>
               Seleccionado: <strong className="uppercase">{selectedComponent}</strong>
             </span>

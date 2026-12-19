@@ -33,12 +33,12 @@ export const NumericField: React.FC<NumericFieldProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-1 py-1.5 border-b border-[#232830]/70 last:border-b-0">
+    <div className="flex flex-col gap-1 py-1.5 border-b border-[rgba(148,163,184,0.12)] last:border-b-0">
       <div className="flex items-center justify-between gap-2">
-        <label className="text-[11px] font-medium text-[#b8c2d0] leading-tight" title={hint}>
+        <label className="text-[11px] font-medium text-[#CBD5E1] leading-tight" title={hint}>
           {label}
         </label>
-        <div className="flex items-center bg-[#121417] border border-[#2c323d] rounded px-1.5 py-0.5 focus-within:border-[#3b82f6]">
+        <div className="flex items-center bg-[#0B1020]/90 border border-[rgba(148,163,184,0.2)] rounded-[8px] px-2 py-0.5 focus-within:border-[#38BDF8] hover:border-[#7B61FF]/55 transition-colors">
           <input
             type="number"
             value={Number.isFinite(value) ? Number(value.toFixed(3)) : 0}
@@ -47,9 +47,9 @@ export const NumericField: React.FC<NumericFieldProps> = ({
             step={step}
             disabled={disabled}
             onChange={handleNumberChange}
-            className="w-16 bg-transparent text-right text-[11px] font-mono text-[#eef2f7] outline-none disabled:opacity-50"
+            className="w-16 bg-transparent text-right text-[11px] font-mono text-[#F8FAFC] outline-none disabled:opacity-50"
           />
-          {unit && <span className="ml-1 text-[10px] font-mono text-[#6e7b8f] select-none">{unit}</span>}
+          {unit && <span className="ml-1 text-[10px] font-mono text-[#94A3B8] select-none">{unit}</span>}
         </div>
       </div>
 
@@ -62,11 +62,11 @@ export const NumericField: React.FC<NumericFieldProps> = ({
           value={Math.min(max, Math.max(min, value))}
           disabled={disabled}
           onChange={(e) => onChange(parseFloat(e.target.value))}
-          className="w-full h-1 bg-[#282e38] rounded-lg appearance-none cursor-pointer accent-[#3b82f6] disabled:opacity-40"
+          className="w-full h-1.5 bg-[#1E293B] rounded-full appearance-none cursor-pointer accent-[#38BDF8] disabled:opacity-40"
         />
       )}
 
-      {hint && <span className="text-[10px] text-[#6d788a] leading-snug">{hint}</span>}
+      {hint && <span className="text-[10px] text-[#94A3B8] leading-snug">{hint}</span>}
     </div>
   );
 };

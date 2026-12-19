@@ -105,7 +105,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
       {/* Mechanical Evaluation Metrics */}
       {mechanicalReport && (
         <div className="p-2 rounded bg-[#12161e] border border-[#293244] text-[9.5px] font-mono flex flex-col gap-1 text-[#b7c2d2]">
-          <div className="flex items-center justify-between font-sans text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+          <div className="flex items-center justify-between font-sans text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
             <span>Evaluación Mecánica ({mechanicalReport.material})</span>
             <span className="text-[8.5px] px-1 py-0.5 rounded bg-black/30 text-amber-300">
               Incert.: {mechanicalReport.uncertaintyLevel}
@@ -113,7 +113,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
           </div>
           <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
             <span>ε nom. / ef.:</span>
-            <span className="text-right text-[#e2e8f0]">
+            <span className="text-right text-[#F8FAFC]">
               {mechanicalReport.baseTabStrainNominalPct.toFixed(2)}% /{' '}
               {mechanicalReport.baseTabStrainEffectivePct.toFixed(2)}%
             </span>
@@ -130,7 +130,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
               {mechanicalReport.baseTabSafetyFactor.toFixed(2)}
             </span>
             <span>Kt / Ahusado:</span>
-            <span className="text-right text-[#e2e8f0]">
+            <span className="text-right text-[#F8FAFC]">
               {mechanicalReport.stressConcentrationKt.toFixed(2)} /{' '}
               {mechanicalReport.taperReductionFactor.toFixed(2)}
             </span>
@@ -147,7 +147,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
               {mechanicalReport.baseTabDelaminationRisk}
             </span>
             <span>Ret. acrílico ({mechanicalReport.acrylicRetainerOrientation}):</span>
-            <span className="text-right text-[#e2e8f0]">
+            <span className="text-right text-[#F8FAFC]">
               FS {mechanicalReport.acrylicRetainerSafetyFactor.toFixed(2)}
             </span>
           </div>
@@ -157,7 +157,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
       {/* Residual Wall Thickness Probe */}
       {thicknessMeasurements.length > 0 && (
         <div className="p-2 rounded bg-[#12161e] border border-[#293244] flex flex-col gap-1">
-          <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+          <span className="text-[9.5px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
             Espesores Residuales (Post-sustracción)
           </span>
           {thicknessMeasurements.map((m) => (
@@ -174,7 +174,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
       {/* Virtual Assembly Checks */}
       {virtualAssembly && (
         <div className="p-2 rounded bg-[#12161e] border border-[#293244] flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#93c5fd]">
+          <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#7DD3FC]">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
               Ensamblaje Virtual
@@ -208,7 +208,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
                   }`}
                 />
                 <div>
-                  <span className="font-medium text-[#e2e8f0]">{chk.label}: </span>
+                  <span className="font-medium text-[#F8FAFC]">{chk.label}: </span>
                   <span className="opacity-85">{chk.detail}</span>
                 </div>
               </div>

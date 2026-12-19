@@ -169,8 +169,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   ];
 
   return (
-    <aside className="w-64 lg:w-72 bg-[#16191e] border-r border-[#272c35] flex flex-col shrink-0 overflow-hidden select-none">
-      <div className="px-3 py-2.5 border-b border-[#272c35] flex items-center justify-between">
+    <aside className="w-64 lg:w-72 bg-[#121A33]/92 border-r border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
+      <div className="px-3 py-2.5 border-b border-[rgba(148,163,184,0.18)] flex items-center justify-between">
         <span className="text-[11px] font-semibold tracking-wider uppercase text-[#94a3b8]">
           Proyecto y Componentes
         </span>
@@ -180,7 +180,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               title="Volver a importar archivo DXF"
-              className="p-1 rounded hover:bg-[#232832] text-[#94a3b8] hover:text-[#e2e8f0] cursor-pointer"
+              className="p-1 rounded hover:bg-[#232832] text-[#94a3b8] hover:text-[#F8FAFC] cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -208,20 +208,20 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         }}
       />
 
-      <div className="p-3 border-b border-[#272c35]">
+      <div className="p-3 border-b border-[rgba(148,163,184,0.18)]">
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full py-2 px-3 rounded bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-[12px] font-semibold tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          className="w-full py-2 px-3 rounded mp-gradient-btn text-white text-[12px] font-semibold tracking-wide flex items-center justify-center gap-2 transition-colors cursor-pointer"
         >
           <Upload className="w-4 h-4" />
           <span>IMPORTAR DXF</span>
         </button>
 
         {dxfResult && (
-          <div className="mt-2.5 p-2 rounded bg-[#121417] border border-[#242933] flex flex-col gap-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] text-[#e2e8f0] font-medium truncate">
-              <FileCode2 className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
+          <div className="mt-2.5 p-2 rounded bg-[#0B1020] border border-[rgba(148,163,184,0.16)] flex flex-col gap-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#F8FAFC] font-medium truncate">
+              <FileCode2 className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
               <span className="truncate" title={dxfResult.fileName}>
                 {dxfResult.fileName}
               </span>
@@ -243,7 +243,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
               </select>
             </div>
 
-            <div className="flex items-center justify-between text-[10px] font-mono text-[#7c889b]">
+            <div className="flex items-center justify-between text-[10px] font-mono text-[#94A3B8]">
               <span>Dibujo:</span>
               <span>
                 {dxfResult.overallBBox.width.toFixed(1)} × {dxfResult.overallBBox.height.toFixed(1)} mm
@@ -297,8 +297,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     onClick={() => onSelectLetter(letter.id)}
                     className={`w-full text-left px-2.5 py-1.5 rounded border text-[11px] transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#2563eb]/20 border-[#3b82f6]/70 text-[#f1f5f9]'
-                        : 'bg-[#121417]/70 border-[#242933] text-[#a7b2c2] hover:border-[#37404f]'
+                        ? 'bg-[#7B61FF]/20 border-[#38BDF8]/70 text-[#F8FAFC]'
+                        : 'bg-[#0B1020]/70 border-[rgba(148,163,184,0.16)] text-[#a7b2c2] hover:border-[#37404f]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -317,7 +317,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         {/* Componentes generados */}
         <div className="p-3">
           <div className="flex items-center gap-1.5 mb-2">
-            <Layers className="w-3.5 h-3.5 text-[#60a5fa]" />
+            <Layers className="w-3.5 h-3.5 text-[#38BDF8]" />
             <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8490a3]">
               Componentes del conjunto
             </span>
@@ -333,8 +333,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   key={comp.id}
                   className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded border text-[11px] transition-colors ${
                     isSelected
-                      ? 'bg-[#2563eb]/15 border-[#3b82f6]/60'
-                      : 'bg-[#121417]/60 border-[#242933] hover:border-[#343c4a]'
+                      ? 'bg-[#7B61FF]/16 border-[#38BDF8]/70/60'
+                      : 'bg-[#0B1020]/60 border-[rgba(148,163,184,0.16)] hover:border-[#343c4a]'
                   }`}
                 >
                   <button
@@ -353,7 +353,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     type="button"
                     onClick={() => onToggleVisibility(comp.id)}
                     title={isVisible ? 'Ocultar componente' : 'Mostrar componente'}
-                    className="p-1 rounded hover:bg-[#232832] text-[#8d99ab] hover:text-[#e2e8f0] cursor-pointer"
+                    className="p-1 rounded hover:bg-[#232832] text-[#8d99ab] hover:text-[#F8FAFC] cursor-pointer"
                   >
                     {isVisible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 opacity-45" />}
                   </button>

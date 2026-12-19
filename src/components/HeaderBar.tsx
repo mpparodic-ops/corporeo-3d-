@@ -1,7 +1,8 @@
 import React, { useRef } from 'react';
-import { Box, FolderOpen, Loader2, RotateCcw, Save, Sparkles, Wrench } from 'lucide-react';
+import { FolderOpen, Loader2, RotateCcw, Save, Sparkles, Wrench } from 'lucide-react';
 import { SAMPLE_DXFS } from '../samples/sampleDxfs';
 import type { WorkspaceMode } from '../types/studio';
+import { MetaPixelLogo } from './ui/MetaPixelLogo';
 
 interface HeaderBarProps {
   workspaceMode: WorkspaceMode;
@@ -29,44 +30,34 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const projectInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <header className="h-11 bg-[#16191e] border-b border-[#272c35] px-3 flex items-center justify-between shrink-0 select-none gap-2">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-7 h-7 rounded bg-[#2563eb]/20 border border-[#3b82f6]/50 flex items-center justify-center">
-            <Box className="w-4 h-4 text-[#60a5fa]" />
-          </div>
-          <div className="flex items-baseline gap-2">
-            <h1 className="text-[13px] font-bold tracking-[0.08em] text-[#f1f5f9]">CORPOREO 3D</h1>
-            <span className="text-[11px] text-[#788496] hidden xl:inline">
-              CAD Paramétrico · Letras Corpóreas FDM
-            </span>
-          </div>
-        </div>
+    <header className="h-12 mp-surface-glass mp-pixel-edge border-b border-[rgba(148,163,184,0.18)] px-3.5 flex items-center justify-between shrink-0 select-none gap-2 relative z-20">
+      <div className="flex items-center gap-3.5 min-w-0">
+        <MetaPixelLogo variant="inline" size="sm" showTagline appLabel="CORPOREO 3D" />
 
         {/* Workspace Mode Switcher */}
-        <div className="flex items-center bg-[#101318] border border-[#262d38] rounded p-0.5 shrink-0">
+        <div className="flex items-center bg-[#0B1020]/90 border border-[rgba(148,163,184,0.18)] rounded-[10px] p-0.5 shrink-0">
           <button
             type="button"
             onClick={() => onWorkspaceModeChange('cad')}
-            className={`h-6 px-2.5 rounded text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`h-7 px-3 rounded-[8px] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
               workspaceMode === 'cad'
-                ? 'bg-[#2563eb] text-white'
-                : 'text-[#94a3b8] hover:text-[#e2e8f0]'
+                ? 'mp-gradient-active'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
             }`}
           >
-            <Wrench className="w-3 h-3" />
+            <Wrench className="w-3.5 h-3.5" />
             <span>Diseño CAD</span>
           </button>
           <button
             type="button"
             onClick={() => onWorkspaceModeChange('studio')}
-            className={`h-6 px-2.5 rounded text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+            className={`h-7 px-3 rounded-[8px] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
               workspaceMode === 'studio'
-                ? 'bg-[#2563eb] text-white'
-                : 'text-[#94a3b8] hover:text-[#e2e8f0]'
+                ? 'mp-gradient-active'
+                : 'text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#7B61FF]/15'
             }`}
           >
-            <Sparkles className="w-3 h-3" />
+            <Sparkles className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Presentación y Montaje</span>
             <span className="sm:hidden">Estudio</span>
           </button>
@@ -75,13 +66,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
       <div className="flex items-center gap-2">
         {isGenerating ? (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#2563eb]/15 border border-[#3b82f6]/40 text-[#93c5fd] text-[11px]">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            <span>Generando sólidos Manifold...</span>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#7B61FF]/15 border border-[#38BDF8]/40 text-[#F8FAFC] text-[10.5px]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#38BDF8]" />
+            <span>Generando sólidos...</span>
           </div>
         ) : generationTimeMs !== null ? (
-          <span className="text-[10px] font-mono text-[#7c889b] px-2 py-0.5 rounded bg-[#121417] border border-[#242933]">
-            Motor: {generationTimeMs.toFixed(0)} ms
+          <span className="text-[10px] font-mono text-[#CBD5E1] px-2.5 py-1 rounded-full bg-[#0B1020]/80 border border-[rgba(148,163,184,0.18)]">
+            {generationTimeMs.toFixed(0)} ms
           </span>
         ) : null}
 
@@ -91,13 +82,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           onChange={(e) => {
             if (e.target.value) onLoadSample(e.target.value);
           }}
-          className="h-7 px-2 rounded bg-[#1e232b] border border-[#2e3541] text-[11px] text-[#cbd5e1] hover:border-[#3b82f6]/60 outline-none cursor-pointer"
+          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] text-[11px] text-[#F8FAFC] hover:border-[#38BDF8]/60 hover:bg-[#7B61FF]/15 outline-none cursor-pointer transition-colors"
         >
           <option value="" disabled>
             DXF de prueba...
           </option>
           {SAMPLE_DXFS.map((s) => (
-            <option key={s.id} value={s.id}>
+            <option key={s.id} value={s.id} className="bg-[#121A33] text-[#F8FAFC]">
               {s.label} — {s.description}
             </option>
           ))}
@@ -119,9 +110,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           type="button"
           onClick={() => projectInputRef.current?.click()}
           title="Abrir proyecto guardado (.corporeo.json)"
-          className="h-7 px-2 rounded bg-[#1e232b] border border-[#2e3541] hover:border-[#3b82f6]/60 text-[11px] text-[#cbd5e1] flex items-center gap-1.5 cursor-pointer"
+          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] hover:border-[#38BDF8]/60 hover:bg-[#7B61FF]/15 text-[11px] text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer transition-colors"
         >
-          <FolderOpen className="w-3.5 h-3.5 text-[#60a5fa]" />
+          <FolderOpen className="w-3.5 h-3.5 text-[#38BDF8]" />
           <span className="hidden md:inline">Abrir</span>
         </button>
 
@@ -130,9 +121,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           disabled={!hasProject}
           onClick={onSaveProjectFile}
           title="Guardar proyecto (.corporeo.json)"
-          className="h-7 px-2 rounded bg-[#1e232b] border border-[#2e3541] hover:border-[#3b82f6]/60 disabled:opacity-40 text-[11px] text-[#cbd5e1] flex items-center gap-1.5 cursor-pointer"
+          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] hover:border-[#38BDF8]/60 hover:bg-[#7B61FF]/15 disabled:opacity-40 text-[11px] text-[#F8FAFC] flex items-center gap-1.5 cursor-pointer transition-colors"
         >
-          <Save className="w-3.5 h-3.5 text-[#60a5fa]" />
+          <Save className="w-3.5 h-3.5 text-[#A855F7]" />
           <span className="hidden md:inline">Guardar</span>
         </button>
 
@@ -140,9 +131,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           type="button"
           onClick={onResetAll}
           title="Reiniciar parámetros y proyecto"
-          className="h-7 px-2 rounded bg-[#1e232b] border border-[#2e3541] hover:border-rose-500/50 text-[11px] text-[#cbd5e1] flex items-center gap-1 cursor-pointer"
+          className="h-8 px-2.5 rounded-[9px] bg-[#182240]/85 border border-[rgba(148,163,184,0.2)] hover:border-rose-400/60 hover:bg-rose-500/15 text-[11px] text-[#CBD5E1] flex items-center gap-1 cursor-pointer transition-colors"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-[#94a3b8]" />
+          <RotateCcw className="w-3.5 h-3.5 text-[#94A3B8]" />
           <span className="hidden lg:inline">Reiniciar</span>
         </button>
       </div>

@@ -48,6 +48,7 @@ import type {
   StudioRenderSettings,
   StudioSubTab,
 } from '../types/studio';
+import { MetaPixelLogo } from './ui/MetaPixelLogo';
 
 export interface StudioViewportHandle {
   setCameraPreset: (preset: StudioCameraPreset) => void;
@@ -1121,22 +1122,30 @@ export const StudioViewport = forwardRef<StudioViewportHandle, StudioViewportPro
 
     if (!generated || !plan) {
       return (
-        <div className="flex-1 bg-[#111419] flex items-center justify-center p-6 text-center">
-          <div className="max-w-sm border border-[#2a313d] bg-[#161a21] rounded-lg p-5 space-y-2">
-            <p className="text-[13px] font-semibold text-[#e2e8f0]">
-              Sin letra generada todavía
-            </p>
-            <p className="text-[11px] text-[#94a3b8]">
-              Importá un DXF o elegí un ejemplo desde la barra superior para activar la animación
-              de montaje y el estudio de visualización PBR.
-            </p>
+        <div className="flex-1 mp-shell-bg flex items-center justify-center p-6 text-center">
+          <div className="max-w-sm mp-surface-card p-7 space-y-4 shadow-2xl">
+            <MetaPixelLogo
+              variant="badge"
+              size="md"
+              showTagline
+              appLabel="CORPOREO 3D · STUDIO PBR"
+            />
+            <div className="space-y-1.5 pt-1 border-t border-[rgba(148,163,184,0.16)]">
+              <p className="text-[13px] font-semibold text-[#F8FAFC]">
+                Sin letra generada todavía
+              </p>
+              <p className="text-[11px] text-[#94A3B8] leading-relaxed">
+                Importá un DXF o elegí un ejemplo desde la barra superior para activar la animación
+                de montaje y el estudio de visualización PBR.
+              </p>
+            </div>
           </div>
         </div>
       );
     }
 
     return (
-      <div className="flex-1 relative bg-[#111419] overflow-hidden min-w-0">
+      <div className="flex-1 relative bg-[#0B1020] overflow-hidden min-w-0">
         <Canvas
           shadows={!isSoftwareGl}
           dpr={isSoftwareGl ? 1 : [1, 2]}
@@ -1169,7 +1178,7 @@ export const StudioViewport = forwardRef<StudioViewportHandle, StudioViewportPro
 
         {/* Honest technical badge distinguishing real PBR geometry from AI images */}
         <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded bg-[#0f131a]/80 backdrop-blur border border-[#334155]/70 text-[10px] font-medium text-[#cbd5e1]">
+          <span className="px-2.5 py-1 rounded bg-[#0B1020]/80 backdrop-blur border border-[rgba(148,163,184,0.24)]/70 text-[10px] font-medium text-[#cbd5e1]">
             Render 3D PBR · Geometría real exacta ({generated.letterName})
           </span>
           {subTab === 'animacion' && exploded && (
@@ -1189,7 +1198,7 @@ export const StudioViewport = forwardRef<StudioViewportHandle, StudioViewportPro
                 className="absolute -translate-x-1/2 -translate-y-full pb-1.5"
               >
                 <div
-                  className={`px-2 py-0.5 rounded bg-[#0f131a]/85 backdrop-blur border text-[10px] leading-tight whitespace-nowrap shadow ${
+                  className={`px-2 py-0.5 rounded bg-[#0B1020]/85 backdrop-blur border text-[10px] leading-tight whitespace-nowrap shadow ${
                     lb.confidence === 'aproximado'
                       ? 'border-amber-400/60 text-amber-100'
                       : 'border-sky-400/60 text-slate-100'

@@ -112,9 +112,9 @@ const HybridSchematic: React.FC<{ active: boolean }> = ({ active }) => (
 
 export const AssemblySystemSelector: React.FC<AssemblySystemSelectorProps> = ({ value, onChange }) => {
   return (
-    <div className="p-2.5 bg-[#12151b] border-b border-[#272c35] flex flex-col gap-2">
+    <div className="p-2.5 bg-[#0D1326] border-b border-[rgba(148,163,184,0.18)] flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-[#93c5fd]">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-[#7DD3FC]">
           Esquemas de Ensamblaje
         </span>
         <span className="text-[9px] font-mono text-[#7a879a] px-1.5 py-0.5 rounded bg-[#181c24] border border-[#28303e]">
@@ -132,18 +132,18 @@ export const AssemblySystemSelector: React.FC<AssemblySystemSelectorProps> = ({ 
           onClick={() => onChange('mixed-screws')}
           className={`text-left p-2 rounded border transition-colors cursor-pointer ${
             value === 'mixed-screws'
-              ? 'bg-[#1c2434] border-[#3b82f6] shadow-[inset_0_0_0_1px_rgba(59,130,246,0.25)]'
-              : 'bg-[#16191f] border-[#262c36] hover:border-[#394252]'
+              ? 'bg-[#1c2434] border-[#38BDF8] shadow-[inset_0_0_0_1px_rgba(59,130,246,0.25)]'
+              : 'bg-[#121A33]/92 border-[#262c36] hover:border-[#394252]'
           }`}
         >
           <div className="flex items-center justify-between gap-1 mb-1">
             <div className="flex items-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
+              <Wrench className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />
               <span className="text-[11px] font-semibold text-[#eef2f7]">
                 Opción A · Mixto con tornillos
               </span>
             </div>
-            {value === 'mixed-screws' && <Check className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />}
+            {value === 'mixed-screws' && <Check className="w-3.5 h-3.5 text-[#38BDF8] shrink-0" />}
           </div>
           <MixedScrewsSchematic active={value === 'mixed-screws'} />
           <p className="mt-1 text-[9.5px] text-[#8d99ab] leading-snug">
@@ -157,7 +157,7 @@ export const AssemblySystemSelector: React.FC<AssemblySystemSelectorProps> = ({ 
           className={`text-left p-2 rounded border transition-colors cursor-pointer ${
             value === 'snap-fit'
               ? 'bg-[#142624] border-[#10b981] shadow-[inset_0_0_0_1px_rgba(16,185,129,0.25)]'
-              : 'bg-[#16191f] border-[#262c36] hover:border-[#394252]'
+              : 'bg-[#121A33]/92 border-[#262c36] hover:border-[#394252]'
           }`}
         >
           <div className="flex items-center justify-between gap-1 mb-1">
@@ -181,7 +181,7 @@ export const AssemblySystemSelector: React.FC<AssemblySystemSelectorProps> = ({ 
           className={`text-left p-2 rounded border transition-colors cursor-pointer ${
             value === 'hybrid'
               ? 'bg-[#282012] border-[#f59e0b] shadow-[inset_0_0_0_1px_rgba(245,158,11,0.25)]'
-              : 'bg-[#16191f] border-[#262c36] hover:border-[#394252]'
+              : 'bg-[#121A33]/92 border-[#262c36] hover:border-[#394252]'
           }`}
         >
           <div className="flex items-center justify-between gap-1 mb-1">

@@ -509,7 +509,7 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className="w-screen h-screen flex flex-col bg-[#121417] text-[#e2e8f0] overflow-hidden"
+      className="w-screen h-screen flex flex-col mp-shell-bg text-[#F8FAFC] overflow-hidden"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();

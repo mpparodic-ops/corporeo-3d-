@@ -15,6 +15,7 @@ import {
 import { CalibrationModal } from './components/CalibrationModal';
 import { HeaderBar } from './components/HeaderBar';
 import { LeftPanel } from './components/LeftPanel';
+import { PresentationPanel } from './components/PresentationPanel';
 import { RightPanel } from './components/RightPanel';
 import { Viewport3D } from './components/Viewport3D';
 import { SAMPLE_DXFS } from './samples/sampleDxfs';
@@ -38,9 +39,11 @@ import type {
   SavedProject,
 } from './types/corporeo';
 import { DEFAULT_PARAMS, DEFAULT_VISIBILITY, UNIT_TO_MM } from './types/defaults';
+import type { WorkspaceMode } from './types/studio';
 import type { WorkerGenerateRequest, WorkerGenerateResponse } from './workers/geometry.worker';
 
 export const App: React.FC = () => {
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('cad');
   const [params, setParams] = useState<CorporeoParams>(DEFAULT_PARAMS);
   const [visibility, setVisibility] = useState<ComponentVisibility>(DEFAULT_VISIBILITY);
   const [activeTab, setActiveTab] = useState<RightTabId>('geometria');
@@ -517,6 +520,8 @@ export const App: React.FC = () => {
       }}
     >
       <HeaderBar
+        workspaceMode={workspaceMode}
+        onWorkspaceModeChange={setWorkspaceMode}
         isGenerating={isGenerating}
         generationTimeMs={generated?.generationTimeMs ?? null}
         hasProject={Boolean(sourceDxfText)}
@@ -539,58 +544,62 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        <LeftPanel
-          dxfResult={dxfResult}
-          params={params}
-          selectedLetterId={selectedLetterId}
-          selectedComponent={selectedComponent}
-          visibility={visibility}
-          generated={generated}
-          onImportDxfFile={handleImportDxfFile}
-          onUnitChange={handleUnitChange}
-          onRepairSmallGaps={(maxGapMm) => handleUpdateParams({ autoCloseGapMm: maxGapMm })}
-          onSelectLetter={setSelectedLetterId}
-          onSelectComponent={setSelectedComponent}
-          onToggleVisibility={handleToggleVisibility}
-          onDeleteProject={handleDeleteProject}
-        />
+      {workspaceMode === 'studio' ? (
+        <PresentationPanel generated={generated} params={params} />
+      ) : (
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <LeftPanel
+            dxfResult={dxfResult}
+            params={params}
+            selectedLetterId={selectedLetterId}
+            selectedComponent={selectedComponent}
+            visibility={visibility}
+            generated={generated}
+            onImportDxfFile={handleImportDxfFile}
+            onUnitChange={handleUnitChange}
+            onRepairSmallGaps={(maxGapMm) => handleUpdateParams({ autoCloseGapMm: maxGapMm })}
+            onSelectLetter={setSelectedLetterId}
+            onSelectComponent={setSelectedComponent}
+            onToggleVisibility={handleToggleVisibility}
+            onDeleteProject={handleDeleteProject}
+          />
 
-        <Viewport3D
-          dxfResult={dxfResult}
-          generated={generated}
-          params={params}
-          visibility={visibility}
-          selectedComponent={selectedComponent}
-          isGenerating={isGenerating}
-          onSelectComponent={setSelectedComponent}
-          onOpenValidationTab={() => setActiveTab('exportacion')}
-        />
+          <Viewport3D
+            dxfResult={dxfResult}
+            generated={generated}
+            params={params}
+            visibility={visibility}
+            selectedComponent={selectedComponent}
+            isGenerating={isGenerating}
+            onSelectComponent={setSelectedComponent}
+            onOpenValidationTab={() => setActiveTab('exportacion')}
+          />
 
-        <RightPanel
-          activeTab={activeTab}
-          params={params}
-          dxfResult={dxfResult}
-          generated={generated}
-          combinedProfiles={combinedProfiles}
-          isExportingAll={isExportingAll}
-          onTabChange={setActiveTab}
-          onUpdateParams={handleUpdateParams}
-          onProfilesChange={setCombinedProfiles}
-          onSelectAssemblySystem={handleSelectAssemblySystem}
-          onOpenCalibration={() => setCalibrationOpen(true)}
-          onExportBodyStl={handleExportBodyStl}
-          onExportBaseStl={handleExportBaseStl}
-          onExportRetainerStl={handleExportRetainerStl}
-          onExportAcrylicDxf={handleExportAcrylicDxf}
-          onExport3mf={handleExport3mf}
-          onExportHardwareTxt={handleExportHardwareTxt}
-          onExportLetterZip={handleExportLetterZip}
-          onExportFullProjectZip={handleExportFullProjectZip}
-          onExportAllLettersZip={handleExportAllLettersZip}
-          onOpenInSlicer={handleOpenInSlicer}
-        />
-      </div>
+          <RightPanel
+            activeTab={activeTab}
+            params={params}
+            dxfResult={dxfResult}
+            generated={generated}
+            combinedProfiles={combinedProfiles}
+            isExportingAll={isExportingAll}
+            onTabChange={setActiveTab}
+            onUpdateParams={handleUpdateParams}
+            onProfilesChange={setCombinedProfiles}
+            onSelectAssemblySystem={handleSelectAssemblySystem}
+            onOpenCalibration={() => setCalibrationOpen(true)}
+            onExportBodyStl={handleExportBodyStl}
+            onExportBaseStl={handleExportBaseStl}
+            onExportRetainerStl={handleExportRetainerStl}
+            onExportAcrylicDxf={handleExportAcrylicDxf}
+            onExport3mf={handleExport3mf}
+            onExportHardwareTxt={handleExportHardwareTxt}
+            onExportLetterZip={handleExportLetterZip}
+            onExportFullProjectZip={handleExportFullProjectZip}
+            onExportAllLettersZip={handleExportAllLettersZip}
+            onOpenInSlicer={handleOpenInSlicer}
+          />
+        </div>
+      )}
 
       <CalibrationModal
         open={calibrationOpen}

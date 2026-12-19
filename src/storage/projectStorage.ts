@@ -4,10 +4,12 @@ import type {
   SavedManufacturingProfile,
   SavedProject,
 } from '../types/corporeo';
+import type { SavedStudioView } from '../types/studio';
 
 const STORAGE_KEY = 'corporeo3d_active_project_v1';
 const PROFILES_KEY = 'corporeo3d_manufacturing_profiles_v1';
 const COMBO_PROFILES_KEY = 'corporeo3d_combined_profiles_v1';
+const STUDIO_VIEWS_KEY = 'corporeo3d_studio_views_v1';
 
 export function saveProjectToLocalStorage(project: SavedProject): void {
   try {
@@ -203,3 +205,36 @@ export function downloadBlob(
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export function loadSavedStudioViews(): SavedStudioView[] {
+  try {
+    const raw = localStorage.getItem(STUDIO_VIEWS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SavedStudioView[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveStudioView(view: SavedStudioView): SavedStudioView[] {
+  const existing = loadSavedStudioViews().filter((v) => v.id !== view.id);
+  const next = [view, ...existing].slice(0, 24);
+  try {
+    localStorage.setItem(STUDIO_VIEWS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function deleteStudioView(viewId: string): SavedStudioView[] {
+  const next = loadSavedStudioViews().filter((v) => v.id !== viewId);
+  try {
+    localStorage.setItem(STUDIO_VIEWS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+

@@ -1,8 +1,11 @@
 import React, { useRef } from 'react';
-import { Box, FolderOpen, Loader2, RotateCcw, Save } from 'lucide-react';
+import { Box, FolderOpen, Loader2, RotateCcw, Save, Sparkles, Wrench } from 'lucide-react';
 import { SAMPLE_DXFS } from '../samples/sampleDxfs';
+import type { WorkspaceMode } from '../types/studio';
 
 interface HeaderBarProps {
+  workspaceMode: WorkspaceMode;
+  onWorkspaceModeChange: (mode: WorkspaceMode) => void;
   isGenerating: boolean;
   generationTimeMs: number | null;
   hasProject: boolean;
@@ -13,6 +16,8 @@ interface HeaderBarProps {
 }
 
 export const HeaderBar: React.FC<HeaderBarProps> = ({
+  workspaceMode,
+  onWorkspaceModeChange,
   isGenerating,
   generationTimeMs,
   hasProject,
@@ -24,16 +29,47 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const projectInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <header className="h-11 bg-[#16191e] border-b border-[#272c35] px-3 flex items-center justify-between shrink-0 select-none">
-      <div className="flex items-center gap-2.5">
-        <div className="w-7 h-7 rounded bg-[#2563eb]/20 border border-[#3b82f6]/50 flex items-center justify-center">
-          <Box className="w-4 h-4 text-[#60a5fa]" />
+    <header className="h-11 bg-[#16191e] border-b border-[#272c35] px-3 flex items-center justify-between shrink-0 select-none gap-2">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="w-7 h-7 rounded bg-[#2563eb]/20 border border-[#3b82f6]/50 flex items-center justify-center">
+            <Box className="w-4 h-4 text-[#60a5fa]" />
+          </div>
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-[13px] font-bold tracking-[0.08em] text-[#f1f5f9]">CORPOREO 3D</h1>
+            <span className="text-[11px] text-[#788496] hidden xl:inline">
+              CAD Paramétrico · Letras Corpóreas FDM
+            </span>
+          </div>
         </div>
-        <div className="flex items-baseline gap-2">
-          <h1 className="text-[13px] font-bold tracking-[0.08em] text-[#f1f5f9]">CORPOREO 3D</h1>
-          <span className="text-[11px] text-[#788496] hidden sm:inline">
-            CAD Paramétrico · Letras Corpóreas FDM
-          </span>
+
+        {/* Workspace Mode Switcher */}
+        <div className="flex items-center bg-[#101318] border border-[#262d38] rounded p-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => onWorkspaceModeChange('cad')}
+            className={`h-6 px-2.5 rounded text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+              workspaceMode === 'cad'
+                ? 'bg-[#2563eb] text-white'
+                : 'text-[#94a3b8] hover:text-[#e2e8f0]'
+            }`}
+          >
+            <Wrench className="w-3 h-3" />
+            <span>Diseño CAD</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onWorkspaceModeChange('studio')}
+            className={`h-6 px-2.5 rounded text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+              workspaceMode === 'studio'
+                ? 'bg-[#2563eb] text-white'
+                : 'text-[#94a3b8] hover:text-[#e2e8f0]'
+            }`}
+          >
+            <Sparkles className="w-3 h-3" />
+            <span className="hidden sm:inline">Presentación y Montaje</span>
+            <span className="sm:hidden">Estudio</span>
+          </button>
         </div>
       </div>
 

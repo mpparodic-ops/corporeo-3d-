@@ -132,18 +132,44 @@ export async function generateLetterAssembly(
     params
   );
 
-  // 6. Extract meshes for viewport & export
-  const bodyMesh = bodyRes.bodySolid ? extractMeshData(bodyRes.bodySolid) : null;
-  const bodyExportMesh = bodyRes.bodyExportSolid ? extractMeshData(bodyRes.bodyExportSolid) : null;
-  const baseMesh = baseRes.baseSolid ? extractMeshData(baseRes.baseSolid) : null;
-  const baseExportMesh = baseRes.baseExportSolid ? extractMeshData(baseRes.baseExportSolid) : null;
+  // 6. Optional independent X/Y/Z dimensional compensation (distinct from joint clearances!)
+  const hasDimComp =
+    Math.abs(params.dimCompXMm) > 1e-4 ||
+    Math.abs(params.dimCompYMm) > 1e-4 ||
+    Math.abs(params.dimCompZMm) > 1e-4;
+
+  const refW = Math.max(10, letter.bbox.width);
+  const refH = Math.max(10, letter.bbox.height);
+  const refZ = Math.max(5, params.totalDepthMm);
+  const sx = hasDimComp ? Math.min(1.05, Math.max(0.95, 1 + params.dimCompXMm / refW)) : 1;
+  const sy = hasDimComp ? Math.min(1.05, Math.max(0.95, 1 + params.dimCompYMm / refH)) : 1;
+  const sz = hasDimComp ? Math.min(1.05, Math.max(0.95, 1 + params.dimCompZMm / refZ)) : 1;
+
+  const scaleExportSolid = (
+    solid: NonNullable<typeof bodyRes.bodySolid> | null,
+    seatOnZeroZ: boolean
+  ) => {
+    if (!solid) return null;
+    if (!hasDimComp) return extractMeshData(solid);
+    const scaled = solid.scale([sx, sy, sz]);
+    const bb = scaled.boundingBox();
+    const settled = seatOnZeroZ && Math.abs(bb.min[2]) > 1e-5
+      ? scaled.translate([0, 0, -bb.min[2]])
+      : scaled;
+    const mesh = extractMeshData(settled);
+    if (settled !== scaled) settled.delete();
+    scaled.delete();
+    return mesh;
+  };
+
+  // Extract meshes for viewport & export
+  const bodyMesh = scaleExportSolid(bodyRes.bodySolid, false);
+  const bodyExportMesh = scaleExportSolid(bodyRes.bodyExportSolid, true);
+  const baseMesh = scaleExportSolid(baseRes.baseSolid, false);
+  const baseExportMesh = scaleExportSolid(baseRes.baseExportSolid, true);
   const acrylicMesh = acrylicRes.visualSolid ? extractMeshData(acrylicRes.visualSolid) : null;
-  const retainerMesh = acrylicRes.standaloneRetainerSolid
-    ? extractMeshData(acrylicRes.standaloneRetainerSolid)
-    : null;
-  const retainerExportMesh = acrylicRes.standaloneRetainerExportSolid
-    ? extractMeshData(acrylicRes.standaloneRetainerExportSolid)
-    : null;
+  const retainerMesh = scaleExportSolid(acrylicRes.standaloneRetainerSolid, false);
+  const retainerExportMesh = scaleExportSolid(acrylicRes.standaloneRetainerExportSolid, true);
   const screwHardwareMesh = jointPlan.fasteners.hardwareSolid
     ? extractMeshData(jointPlan.fasteners.hardwareSolid)
     : null;

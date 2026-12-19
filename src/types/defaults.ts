@@ -6,12 +6,19 @@ import type {
   ScrewStandard,
 } from './corporeo';
 import {
+  DEFAULT_COMBINED_PROFILES,
   MATERIAL_ENGINEERING_PROFILES,
+  PRINTER_HARDWARE_SPECS,
   PRINTER_PROFILES,
   type MaterialEngineeringProfile,
 } from '../cad/materialProfiles';
 
-export { PRINTER_PROFILES, MATERIAL_ENGINEERING_PROFILES };
+export {
+  PRINTER_PROFILES,
+  PRINTER_HARDWARE_SPECS,
+  DEFAULT_COMBINED_PROFILES,
+  MATERIAL_ENGINEERING_PROFILES,
+};
 
 export const UNIT_TO_MM: Record<DxfUnitCode, number> = {
   unknown: 1,
@@ -178,10 +185,10 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   drainageSlotCount: 2,
   ventilationSlotCount: 2,
 
-  printerProfile: 'standard-fdm',
-  printerToleranceMm: 0.15,
+  printerProfile: 'bambu-p1s',
+  printerToleranceMm: 0.12,
   shrinkageCompMm: 0.0,
-  slidingClearanceMm: 0.3,
+  slidingClearanceMm: 0.28,
   safetyFactorTarget: 1.35,
   serviceTempC: 32,
   expectedCycles: 15,
@@ -199,15 +206,29 @@ export const DEFAULT_PARAMS: CorporeoParams = {
   cableExitZone: 'bottom',
   cableHoleDiameterMm: 6.0,
 
-  bedWidthMm: 220,
-  bedDepthMm: 220,
-  maxPrintHeightMm: 250,
+  printerModel: 'bambu-p1s',
+  activeProfileId: 'p1s-petg',
+  filamentBrand: 'Genérico PETG (editar marca)',
+  slicerProfileName: '0.20mm Standard @BBL P1S — PETG Encastres',
+  bedWidthMm: 256,
+  bedDepthMm: 256,
+  maxPrintHeightMm: 256,
   printMaterial: 'PETG',
   nozzleDiameterMm: 0.4,
-  extrusionWidthMm: 0.45,
+  extrusionWidthMm: 0.42,
   layerHeightMm: 0.2,
-  perimetersCount: 3,
+  perimetersCount: 4,
   infillPercent: 25,
+  nozzleTempC: 245,
+  bedTempC: 75,
+  printSpeedMmS: 140,
+  accelerationMmS2: 8000,
+  coolingFanPercent: 35,
+  retractionMm: 0.8,
+  dimCompXMm: 0.0,
+  dimCompYMm: 0.0,
+  dimCompZMm: 0.0,
+  bedPartGapMm: 8.0,
 };
 
 export const DEFAULT_VISIBILITY: ComponentVisibility = {

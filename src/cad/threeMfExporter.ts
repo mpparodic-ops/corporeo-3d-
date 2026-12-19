@@ -1,7 +1,18 @@
 import JSZip from 'jszip';
-import type { CorporeoParams, GeneratedLetterResult, TransferableMeshData } from '../types/corporeo';
-import { MATERIAL_ENGINEERING_PROFILES } from './materialProfiles';
+import type {
+  CorporeoParams,
+  GeneratedLetterResult,
+  PlateLayoutReport,
+  TransferableMeshData,
+} from '../types/corporeo';
+import {
+  MATERIAL_ENGINEERING_PROFILES,
+  PRINTER_HARDWARE_SPECS,
+  assessOrientationRisk,
+} from './materialProfiles';
 import { exportPolygonsToDxf } from './dxfExporter';
+import { generateFabricationReportPdf } from './pdfReportGenerator';
+import { computePlateLayout } from './plateLayout';
 import { exportBinaryStl } from './stlExporter';
 
 function meshTo3mfObjectXml(id: number, name: string, mesh: TransferableMeshData): string {
@@ -35,10 +46,18 @@ function meshTo3mfObjectXml(id: number, name: string, mesh: TransferableMeshData
 }
 
 /**
- * Exports Cuerpo and Base solids into a valid 3MF package (millimeters, manifold meshes).
+ * Exports manifold solids into a valid 3MF Core Spec (2015/02) package in millimeters.
+ * Optional per-item translation (tx, ty, tz) places each object flat and non-overlapping
+ * on the selected printer's build plate for Bambu Studio and OrcaSlicer.
+ * NOTE: Contains geometry, mm units, object names, and build-plate transforms ONLY —
+ * does NOT embed proprietary slicer print profiles.
  */
 export async function exportTo3mf(
-  parts: Array<{ name: string; mesh: TransferableMeshData }>
+  parts: Array<{
+    name: string;
+    mesh: TransferableMeshData;
+    translate?: [number, number, number];
+  }>
 ): Promise<Uint8Array> {
   const validParts = parts.filter((p) => p.mesh.isManifold && p.mesh.triangleCount > 0);
   if (validParts.length === 0) {
@@ -49,7 +68,13 @@ export async function exportTo3mf(
     .map((p, idx) => meshTo3mfObjectXml(idx + 1, p.name, p.mesh))
     .join('\n');
   const buildItemsXml = validParts
-    .map((_, idx) => `    <item objectid="${idx + 1}" />`)
+    .map((p, idx) => {
+      if (p.translate) {
+        const [tx, ty, tz] = p.translate;
+        return `    <item objectid="${idx + 1}" transform="1 0 0 0 1 0 0 0 1 ${tx.toFixed(5)} ${ty.toFixed(5)} ${tz.toFixed(5)}" />`;
+      }
+      return `    <item objectid="${idx + 1}" />`;
+    })
     .join('\n');
 
   const modelXml = [
@@ -395,4 +420,281 @@ export async function exportLetterPackageZip(
   );
 
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+/**
+ * Collects all printable export solids of a generated letter using consistent names.
+ */
+export function collectPrintableParts(
+  result: GeneratedLetterResult,
+  params: Pick<CorporeoParams, 'orientBaseFlatForExport'>
+): Array<{ name: string; label: string; mesh: TransferableMeshData }> {
+  const parts: Array<{ name: string; label: string; mesh: TransferableMeshData }> = [];
+  const bodyMesh = params.orientBaseFlatForExport
+    ? (result.bodyExportMesh ?? result.bodyMesh)
+    : result.bodyMesh;
+  const baseMesh = result.baseExportMesh ?? result.baseMesh;
+  const retMesh = result.retainerExportMesh ?? result.retainerMesh;
+
+  if (bodyMesh && bodyMesh.isManifold && bodyMesh.triangleCount > 0) {
+    parts.push({ name: 'CUERPO', label: 'CUERPO', mesh: bodyMesh });
+  }
+  if (baseMesh && baseMesh.isManifold && baseMesh.triangleCount > 0) {
+    parts.push({ name: 'BASE', label: 'BASE', mesh: baseMesh });
+  }
+  if (retMesh && retMesh.isManifold && retMesh.triangleCount > 0 && result.retainerPartName) {
+    parts.push({
+      name: result.retainerPartName,
+      label: result.retainerPartName,
+      mesh: retMesh,
+    });
+  }
+  return parts;
+}
+
+/**
+ * Generates a bed-arranged, mm-unit, multi-object 3MF file tailored to the selected
+ * printer bed (Bambu Lab P1S 256×256 or Elegoo Neptune 4 Plus 320×320).
+ */
+export async function exportArranged3mfForSlicer(
+  result: GeneratedLetterResult,
+  params: CorporeoParams
+): Promise<{ bytes: Uint8Array; layout: PlateLayoutReport; fileName: string }> {
+  if (!result.canExportStl || !result.bodyMesh || !result.baseMesh) {
+    throw new Error('La pieza tiene errores críticos de validación y no puede exportarse a 3MF.');
+  }
+
+  const parts = collectPrintableParts(result, params);
+  const layout = computePlateLayout(parts, params);
+  const byName = new Map(layout.items.map((it) => [it.name, it]));
+
+  const bytes = await exportTo3mf(
+    parts.map((p) => {
+      const placed = byName.get(p.name);
+      return {
+        name: p.name,
+        mesh: p.mesh,
+        translate: placed ? [placed.translateX, placed.translateY, placed.translateZ] : undefined,
+      };
+    })
+  );
+
+  const prefix = sanitizeFilePrefix(result.letterName || result.letterId);
+  return {
+    bytes,
+    layout,
+    fileName: `CORPOREO_${prefix}_PROYECTO.3mf`,
+  };
+}
+
+export function buildSlicerInstructionsText(
+  slicerName: 'Bambu Studio' | 'OrcaSlicer',
+  fileName: string,
+  params: CorporeoParams,
+  layout: PlateLayoutReport
+): string {
+  const printer = PRINTER_HARDWARE_SPECS[params.printerModel] ?? PRINTER_HARDWARE_SPECS.custom;
+  return [
+    `CORPOREO 3D — GUÍA DE APERTURA EN ${slicerName.toUpperCase()}`,
+    `========================================================`,
+    `Archivo generado: ${fileName}`,
+    `Impresora objetivo: ${printer.name} (${layout.bedWidthMm}×${layout.bedDepthMm}×${layout.maxPrintHeightMm} mm)`,
+    `Material: ${params.printMaterial === 'PLA_PLUS' ? 'PLA Plus' : params.printMaterial} (${params.filamentBrand})`,
+    '',
+    'QUÉ INCLUYE EL ARCHIVO 3MF',
+    '--------------------------',
+    '✓ Geometría manifold cerrada en milímetros (mm)',
+    `✓ Piezas separadas con nombres claros: ${layout.items.map((i) => i.name).join(', ')}`,
+    '✓ Posicionamiento automático plano en Z=0 sin colisiones sobre la cama virtual',
+    '',
+    'QUÉ NO INCLUYE (LIMITACIÓN HONESTA)',
+    '-----------------------------------',
+    '× El 3MF estándar (Core Spec) NO incrusta perfiles internos propietarios de laminación',
+    '  (temperaturas, velocidades, relleno, soportes). Deben seleccionarse en tu laminador:',
+    `  - Boquilla: Ø${params.nozzleDiameterMm.toFixed(2)} mm · Capa: ${params.layerHeightMm.toFixed(2)} mm · Perímetros: ${params.perimetersCount} · Relleno: ${params.infillPercent}%`,
+    `  - Temperaturas: Boquilla ${params.nozzleTempC} °C / Cama ${params.bedTempC} °C`,
+    `  - Velocidad: ${params.printSpeedMmS} mm/s · Aceleración: ${params.accelerationMmS2} mm/s² · Ventilación: ${params.coolingFanPercent}%`,
+    `  - Retracción: ${params.retractionMm.toFixed(2)} mm · Perfil ref.: ${params.slicerProfileName}`,
+    '',
+    'CÓMO ABRIRLO DESDE EL NAVEGADOR',
+    '-------------------------------',
+    'Por seguridad, los navegadores web no pueden ejecutar programas locales arbitrarios',
+    'ni leer rutas file:// directamente. Por eso CORPOREO 3D descarga el archivo compatible:',
+    '',
+    '• Windows:',
+    `  1. Abrí ${slicerName} o hacé clic derecho en "${fileName}" → "Abrir con" → "${slicerName}".`,
+    `  2. Para apertura con doble clic, activá la asociación de archivos .3mf en Windows.`,
+    '  3. También podés arrastrar el archivo descargado directo sobre la placa de impresión.',
+    '',
+    '• macOS:',
+    `  1. Abrí ${slicerName} y arrastrá "${fileName}" dentro de la ventana de Preparar.`,
+    `  2. O en Finder: clic derecho → "Abrir con" → "${slicerName}".`,
+    '  3. Nota: Si tenés Bambu Studio y OrcaSlicer instalados juntos, ambos disputan el esquema',
+    '     URI "bambustudioopen://" en macOS/Windows; abrir el archivo .3mf evita ese conflicto.',
+    '',
+    '• Opcional (flujo automatizado local):',
+    '  Un pequeño helper local (CLI / agente de escritorio) instalado por el usuario podría',
+    `  recibir el .3mf y lanzarlo en ${slicerName}, fuera del sandbox del navegador.`,
+  ].join('\n');
+}
+
+/**
+ * Exports the complete organized project folder:
+ *   CORPOREO_<NAME>/
+ *     CUERPO.stl
+ *     BASE.stl
+ *     RETENEDOR.stl | COMPONENTES_AUXILIARES.stl (when applicable)
+ *     ACRILICO.dxf
+ *     PROYECTO.3mf (bed-arranged multi-object assembly in mm)
+ *     INFORME_FABRICACION.pdf
+ *     PERFIL_IMPRESORA.json
+ *     PERFIL_MATERIAL.json
+ *     PARAMETROS_MECANICOS.json
+ *     README_LAMINADORES.txt
+ */
+export async function exportFullProjectPackageZip(
+  result: GeneratedLetterResult,
+  meta: {
+    params: CorporeoParams;
+  }
+): Promise<{ bytes: Uint8Array; zipFileName: string; folderName: string; layout: PlateLayoutReport }> {
+  if (!result.canExportStl || !result.bodyMesh || !result.baseMesh) {
+    throw new Error('La pieza tiene errores críticos de validación y no puede exportarse.');
+  }
+
+  const { params } = meta;
+  const prefix = sanitizeFilePrefix(result.letterName || result.letterId);
+  const folderName = `CORPOREO_${prefix}`;
+  const zip = new JSZip();
+  const folder = zip.folder(folderName)!;
+
+  const parts = collectPrintableParts(result, params);
+  const layout = computePlateLayout(parts, params);
+  const byName = new Map(layout.items.map((it) => [it.name, it]));
+
+  for (const part of parts) {
+    folder.file(`${part.name}.stl`, exportBinaryStl(part.mesh, part.name));
+  }
+
+  if (result.acrylicPolygons.length > 0) {
+    folder.file('ACRILICO.dxf', exportPolygonsToDxf(result.acrylicPolygons));
+  }
+
+  const threeMfBytes = await exportTo3mf(
+    parts.map((p) => {
+      const placed = byName.get(p.name);
+      return {
+        name: p.name,
+        mesh: p.mesh,
+        translate: placed ? [placed.translateX, placed.translateY, placed.translateZ] : undefined,
+      };
+    })
+  );
+  folder.file('PROYECTO.3mf', threeMfBytes);
+
+  const pdfBytes = generateFabricationReportPdf(result, params, layout);
+  folder.file('INFORME_FABRICACION.pdf', pdfBytes);
+
+  const printerSpec = PRINTER_HARDWARE_SPECS[params.printerModel] ?? PRINTER_HARDWARE_SPECS.custom;
+  const matProfile = MATERIAL_ENGINEERING_PROFILES[params.printMaterial];
+  const orientation = assessOrientationRisk(params);
+
+  folder.file(
+    'PERFIL_IMPRESORA.json',
+    JSON.stringify(
+      {
+        hardware: printerSpec,
+        activeSettings: {
+          nozzleDiameterMm: params.nozzleDiameterMm,
+          extrusionWidthMm: params.extrusionWidthMm,
+          layerHeightMm: params.layerHeightMm,
+          perimetersCount: params.perimetersCount,
+          infillPercent: params.infillPercent,
+          nozzleTempC: params.nozzleTempC,
+          bedTempC: params.bedTempC,
+          printSpeedMmS: params.printSpeedMmS,
+          accelerationMmS2: params.accelerationMmS2,
+          coolingFanPercent: params.coolingFanPercent,
+          retractionMm: params.retractionMm,
+          slicerProfileName: params.slicerProfileName,
+        },
+        plateLayout: layout,
+        orientationAssessment: orientation,
+      },
+      null,
+      2
+    )
+  );
+
+  folder.file(
+    'PERFIL_MATERIAL.json',
+    JSON.stringify(
+      {
+        materialId: params.printMaterial,
+        brand: params.filamentBrand,
+        engineeringReference: matProfile,
+        activeProfileId: params.activeProfileId,
+        note: 'Los valores mecánicos son estimaciones teóricas conservadoras pendientes de calibración física con probetas.',
+      },
+      null,
+      2
+    )
+  );
+
+  folder.file(
+    'PARAMETROS_MECANICOS.json',
+    JSON.stringify(
+      {
+        assemblySystem: result.assemblySystem,
+        acrylicRetentionMode: result.acrylicRetentionMode,
+        environmentMode: params.environmentMode,
+        gasketType: params.gasketType,
+        tolerancesAndClearances: {
+          printerToleranceMm: params.printerToleranceMm,
+          snapClearanceMm: params.snapClearanceMm,
+          guideLateralClearanceMm: params.guideLateralClearanceMm,
+          guideAxialClearanceMm: params.guideAxialClearanceMm,
+          acrylicLateralClearanceMm: params.acrylicLateralClearanceMm,
+          slidingClearanceMm: params.slidingClearanceMm,
+          shrinkageCompMm: params.shrinkageCompMm,
+        },
+        dimensionalCompensationXYZ: {
+          xMm: params.dimCompXMm,
+          yMm: params.dimCompYMm,
+          zMm: params.dimCompZMm,
+          note: 'Separada explícitamente de las holguras funcionales de encastre.',
+        },
+        mechanicalReport: result.mechanicalReport,
+        thicknessMeasurements: result.thicknessMeasurements,
+        snapTabsCount: result.snapTabs.length,
+        acrylicRetainersCount: result.acrylicRetainers.length,
+        screwsCount: result.screws.length,
+        ledsCount: result.leds.length,
+        ledTotalPowerW: result.ledTotalPowerW,
+        validationSummary: {
+          geometricStatus: result.virtualAssembly?.geometricStatus ?? result.overallStatus,
+          mechanicalStatus: result.virtualAssembly?.mechanicalStatus ?? result.overallStatus,
+          physicalStatus: 'pending-physical-test',
+          warnings: result.validationIssues.filter((i) => i.severity !== 'green'),
+        },
+      },
+      null,
+      2
+    )
+  );
+
+  folder.file(
+    'README_LAMINADORES.txt',
+    buildSlicerInstructionsText('Bambu Studio', 'PROYECTO.3mf', params, layout) +
+      '\n\n---\n\n' +
+      buildSlicerInstructionsText('OrcaSlicer', 'PROYECTO.3mf', params, layout)
+  );
+
+  const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  return {
+    bytes,
+    zipFileName: `${folderName}.zip`,
+    folderName,
+    layout,
+  };
 }

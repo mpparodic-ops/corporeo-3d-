@@ -15,18 +15,29 @@ import {
 } from '../cad/calibrationGenerator';
 import { exportBinaryStl } from '../cad/stlExporter';
 import {
+  PRINTER_HARDWARE_SPECS,
+  combinedProfileToParamsPatch,
+} from '../cad/materialProfiles';
+import {
   deleteManufacturingProfile,
   downloadBlob,
+  loadCombinedProfiles,
   loadManufacturingProfiles,
+  saveCombinedProfile,
   saveManufacturingProfile,
 } from '../storage/projectStorage';
-import type { CorporeoParams, SavedManufacturingProfile } from '../types/corporeo';
+import type {
+  CombinedManufacturingProfile,
+  CorporeoParams,
+  SavedManufacturingProfile,
+} from '../types/corporeo';
 
 interface CalibrationModalProps {
   open: boolean;
   params: CorporeoParams;
   onClose: () => void;
   onApplyClearance: (patch: Partial<CorporeoParams>) => void;
+  onProfilesChange?: (next: CombinedManufacturingProfile[]) => void;
 }
 
 export const CalibrationModal: React.FC<CalibrationModalProps> = ({
@@ -34,24 +45,35 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
   params,
   onClose,
   onApplyClearance,
+  onProfilesChange,
 }) => {
   const [baseClearance, setBaseClearance] = useState(params.snapClearanceMm);
   const [coupon, setCoupon] = useState<CalibrationCouponResult | null>(null);
   const [isBuilding, setIsBuilding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(1);
+  const [selectedTabIdx, setSelectedTabIdx] = useState<number>(1);
+  const [compX, setCompX] = useState(params.dimCompXMm);
+  const [compY, setCompY] = useState(params.dimCompYMm);
+  const [compZ, setCompZ] = useState(params.dimCompZMm);
   const [profileName, setProfileName] = useState('');
   const [profileNotes, setProfileNotes] = useState('');
   const [profiles, setProfiles] = useState<SavedManufacturingProfile[]>([]);
 
+  const printerSpec = PRINTER_HARDWARE_SPECS[params.printerModel] ?? PRINTER_HARDWARE_SPECS.custom;
+  const comboDisplay = `${printerSpec.name} + ${params.printMaterial === 'PLA_PLUS' ? 'PLA Plus' : params.printMaterial}`;
+
   useEffect(() => {
     if (open) {
       setBaseClearance(params.snapClearanceMm);
+      setCompX(params.dimCompXMm);
+      setCompY(params.dimCompYMm);
+      setCompZ(params.dimCompZMm);
       setProfiles(loadManufacturingProfiles());
-      setProfileName(`${params.printMaterial} · ${params.printerProfile}`);
+      setProfileName(comboDisplay);
       setErrorMsg(null);
     }
-  }, [open, params.snapClearanceMm, params.printMaterial, params.printerProfile]);
+  }, [open, params.snapClearanceMm, params.dimCompXMm, params.dimCompYMm, params.dimCompZMm, comboDisplay]);
 
   useEffect(() => {
     if (!open) return;
@@ -81,11 +103,13 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
   if (!open) return null;
 
   const selectedSlot = coupon?.slots[selectedSlotIdx] ?? null;
+  const selectedTabVariant = coupon?.tabVariants[selectedTabIdx] ?? null;
 
   const handleDownloadStl = () => {
     if (!coupon) return;
     const stl = exportBinaryStl(coupon.exportMesh, 'PROBETAS_CALIBRACION');
-    downloadBlob(stl, 'PROBETAS_CALIBRACION.stl');
+    const slug = `${printerSpec.shortName}_${params.printMaterial}`.replace(/\s+/g, '_').toUpperCase();
+    downloadBlob(stl, `PROBETAS_${slug}.stl`);
   };
 
   const handleDownloadManual = () => {
@@ -93,29 +117,66 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
     downloadBlob(coupon.docText, 'MANUAL_CALIBRACION.txt', 'text/plain;charset=utf-8');
   };
 
+  const persistIntoActiveCombo = (winningClr: number, winningTabThick: number) => {
+    const allCombos = loadCombinedProfiles();
+    const target = allCombos.find((p) => p.id === params.activeProfileId);
+    if (!target) return null;
+    const updated: CombinedManufacturingProfile = {
+      ...target,
+      snapClearanceMm: winningClr,
+      guideLateralClearanceMm: winningClr,
+      snapTabThicknessMm: winningTabThick,
+      dimCompXMm: compX,
+      dimCompYMm: compY,
+      dimCompZMm: compZ,
+      calibratedPhysically: true,
+      notes: profileNotes.trim() || target.notes,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextList = saveCombinedProfile(updated);
+    onProfilesChange?.(nextList);
+    return updated;
+  };
+
   const handleApplySelected = () => {
     if (!selectedSlot) return;
-    onApplyClearance({
-      printerProfile: 'custom',
-      snapClearanceMm: selectedSlot.clearanceMm,
-      guideLateralClearanceMm: selectedSlot.clearanceMm,
-      interlockClearanceMm: selectedSlot.clearanceMm,
-    });
+    const winningTab = selectedTabVariant?.thicknessMm ?? params.snapTabThicknessMm;
+    const updated = persistIntoActiveCombo(selectedSlot.clearanceMm, winningTab);
+    if (updated) {
+      onApplyClearance(combinedProfileToParamsPatch(updated));
+    } else {
+      onApplyClearance({
+        snapClearanceMm: selectedSlot.clearanceMm,
+        guideLateralClearanceMm: selectedSlot.clearanceMm,
+        interlockClearanceMm: selectedSlot.clearanceMm,
+        snapTabThicknessMm: winningTab,
+        dimCompXMm: compX,
+        dimCompYMm: compY,
+        dimCompZMm: compZ,
+      });
+    }
     onClose();
   };
 
   const handleSaveProfile = () => {
     if (!selectedSlot) return;
-    const cleanName = profileName.trim() || `${params.printMaterial} ${selectedSlot.clearanceMm.toFixed(2)} mm`;
+    const winningTab = selectedTabVariant?.thicknessMm ?? params.snapTabThicknessMm;
+    persistIntoActiveCombo(selectedSlot.clearanceMm, winningTab);
+    const cleanName = profileName.trim() || `${comboDisplay} ${selectedSlot.clearanceMm.toFixed(2)} mm`;
     const next = saveManufacturingProfile({
       id: `${Date.now()}`,
       name: cleanName,
       material: params.printMaterial,
-      printerProfile: 'custom',
+      printerProfile: params.printerProfile,
+      printerModel: params.printerModel,
+      comboProfileId: params.activeProfileId,
       snapClearanceMm: selectedSlot.clearanceMm,
       guideLateralClearanceMm: selectedSlot.clearanceMm,
       acrylicLateralClearanceMm: params.acrylicLateralClearanceMm,
       printerToleranceMm: params.printerToleranceMm,
+      dimCompXMm: compX,
+      dimCompYMm: compY,
+      dimCompZMm: compZ,
       notes: profileNotes.trim(),
       updatedAt: new Date().toISOString(),
     });
@@ -142,9 +203,12 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
         <div className="px-4 py-3 bg-[#101319] border-b border-[#272f3d] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <FlaskConical className="w-4 h-4 text-[#22d3ee]" />
-            <h2 className="text-[13px] font-bold tracking-wide">
-              Kit de Probetas de Calibración FDM
-            </h2>
+            <div>
+              <h2 className="text-[13px] font-bold tracking-wide">
+                Kit de Probetas de Calibración FDM
+              </h2>
+              <div className="text-[10px] font-mono text-[#67e8f9]">{comboDisplay}</div>
+            </div>
           </div>
           <button
             type="button"
@@ -157,11 +221,12 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
 
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 text-[11px]">
           <p className="text-[#94a3b8] leading-relaxed">
-            Genera una placa STL lista para imprimir plana en Z=0 con{' '}
-            <span className="text-[#e2e8f0] font-medium">4 ranuras escalonadas</span> (identificadas
-            por 1 a 4 muescas táctiles), una lengüeta patrón, una pestaña Snap-Fit ahusada impresa en
-            plano XY, un bloque de alojamiento con muesca de liberación y una ranura de espesor de
-            acrílico.
+            Genera una placa STL lista para imprimir plana en Z=0 para{' '}
+            <span className="text-white font-semibold">{comboDisplay}</span> con{' '}
+            <span className="text-[#e2e8f0] font-medium">4 ranuras escalonadas</span> (1 a 4 muescas),
+            lengüeta patrón,{' '}
+            <span className="text-[#e2e8f0] font-medium">3 pestañas Snap-Fit de distinto espesor</span>{' '}
+            impresas en plano XY, bloque de alojamiento con muesca de liberación y ranura de acrílico.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded bg-[#101319] border border-[#242b38]">
@@ -247,6 +312,74 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                     </button>
                   );
                 })}
+              </div>
+
+              <span className="text-[10px] uppercase tracking-wider text-[#6ee7b7] font-semibold mt-1">
+                Espesor ganador de pestaña Snap-Fit (3 variantes en placa)
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {coupon.tabVariants.map((variant, idx) => {
+                  const active = idx === selectedTabIdx;
+                  return (
+                    <button
+                      key={variant.index}
+                      type="button"
+                      onClick={() => setSelectedTabIdx(idx)}
+                      className={`p-2 rounded border text-left transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#112c24] border-emerald-400 text-white'
+                          : 'bg-[#101319] border-[#262e3c] text-[#a5b3c7] hover:border-[#3c485e]'
+                      }`}
+                    >
+                      <div className="text-[10px] font-mono text-emerald-300">
+                        {variant.index} muesca{variant.index > 1 ? 's' : ''}
+                      </div>
+                      <div className="text-[12.5px] font-mono font-bold mt-0.5">
+                        {variant.thicknessMm.toFixed(2)} mm
+                      </div>
+                      <div className="text-[9px] text-[#8fa3b8] truncate">{variant.fitHint}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 p-2 rounded bg-[#101319] border border-[#242b38]">
+                <label className="flex flex-col gap-0.5">
+                  <span className="text-[9.5px] text-[#7dd3fc] font-semibold">Comp. X (mm)</span>
+                  <input
+                    type="number"
+                    step={0.05}
+                    min={-2}
+                    max={2}
+                    value={compX}
+                    onChange={(e) => setCompX(Number(e.target.value) || 0)}
+                    className="bg-[#181d26] border border-[#2e3748] rounded px-2 py-1 font-mono text-[11px] text-white outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-0.5">
+                  <span className="text-[9.5px] text-[#7dd3fc] font-semibold">Comp. Y (mm)</span>
+                  <input
+                    type="number"
+                    step={0.05}
+                    min={-2}
+                    max={2}
+                    value={compY}
+                    onChange={(e) => setCompY(Number(e.target.value) || 0)}
+                    className="bg-[#181d26] border border-[#2e3748] rounded px-2 py-1 font-mono text-[11px] text-white outline-none"
+                  />
+                </label>
+                <label className="flex flex-col gap-0.5">
+                  <span className="text-[9.5px] text-[#7dd3fc] font-semibold">Comp. Z (mm)</span>
+                  <input
+                    type="number"
+                    step={0.05}
+                    min={-1}
+                    max={1}
+                    value={compZ}
+                    onChange={(e) => setCompZ(Number(e.target.value) || 0)}
+                    className="bg-[#181d26] border border-[#2e3748] rounded px-2 py-1 font-mono text-[11px] text-white outline-none"
+                  />
+                </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-1">

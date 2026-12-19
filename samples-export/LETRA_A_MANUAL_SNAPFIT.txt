@@ -14,8 +14,8 @@ Fuente de propiedades: Rangos típicos literatura FDM (PETG virgen seco)
 Condiciones de referencia: 23 °C, boquilla 235–245 °C, ventilación moderada (30–50%) para adhesión interlaminar
 Nivel de incertidumbre estimado: MEDIA
 Orientación recomendada: Excelente en plano XY; aceptable en Z con raíz ahusada y radio generoso.
-Perfil de impresora: standard-fdm · Tolerancia base: ±0.15 mm · Contracción: 0.00 mm
-Boquilla: Ø0.40 mm · Extrusión: 0.45 mm · Capa: 0.20 mm · Perímetros: 3 · Relleno: 25%
+Perfil de impresora: bambu-p1s · Tolerancia base: ±0.12 mm · Contracción: 0.00 mm
+Boquilla: Ø0.40 mm · Extrusión: 0.42 mm · Capa: 0.20 mm · Perímetros: 4 · Relleno: 25%
 Espesor de pared: 2.40 mm · Espesor de base: 2.50 mm
 Temperatura de servicio: 32°C · Ciclos estimados: 15 · FS objetivo: 1.35
 
@@ -27,9 +27,9 @@ Pestañas Snap-Fit generadas: 3 / 6
 Geometría pestaña: Largo 10.50 mm × Ancho 8.00 mm · Punta 1.20 mm · Relación raíz 1.35× · Filete raíz 1.20 mm
 Retención: 0.85 mm · Alojamiento: 1.00 mm · Ángulos: 30° / 65°
 Holgura encastre: 0.25 mm · Ventanas externas de liberación: Desactivadas (solo muescas internas/traseras)
-  - tab_1: (31.6, 24.6, Z=10.6) | ε_eff=4.35% | FS=0.51 | Delaminación=alto | Tramo recto · Ahusada 1.35×
-  - tab_2: (45.7, 75.5, Z=10.6) | ε_eff=4.35% | FS=0.51 | Delaminación=alto | Tramo recto · Ahusada 1.35×
-  - tab_3: (75.6, 17.5, Z=10.6) | ε_eff=4.35% | FS=0.51 | Delaminación=alto | Tramo recto · Ahusada 1.35×
+  - tab_1: (31.6, 24.6, Z=10.6) | ε_eff=4.32% | FS=0.52 | Delaminación=alto | Tramo recto · Ahusada 1.35×
+  - tab_2: (45.7, 75.5, Z=10.6) | ε_eff=4.32% | FS=0.52 | Delaminación=alto | Tramo recto · Ahusada 1.35×
+  - tab_3: (75.6, 17.5, Z=10.6) | ε_eff=4.32% | FS=0.52 | Delaminación=alto | Tramo recto · Ahusada 1.35×
 
 Puntos de liberación / desmontaje (6):
   - rel_pry_1 [pry-notch]: (31.6, 24.6, Z=0.7) — Muesca trasera p/ púa o destornillador plano (6.0×1.4 mm) alineada con tab_1.
@@ -68,7 +68,7 @@ IMPORTANTE: El diseño incorpora medidas constructivas pasivas pero NO garantiza
 
 EVALUACIÓN MECÁNICA ESTIMADA (NO EQUIVALE A ENSAYO FÍSICO)
 ----------------------------------------------------------
-Deformación nominal base: 2.20% · Efectiva (c/ ahusado y Kt): 2.88%
+Deformación nominal base: 2.18% · Efectiva (c/ ahusado y Kt): 2.86%
 Factor de seguridad (base): 0.78 · Riesgo delaminación Z: ALTO
 Concentración de tensiones Kt: 1.48 · Reducción por ahusado: 0.88
 Factores de reducción: Temperatura=0.92 · Ciclos=0.92 · Anisotropía Z=1.28
@@ -102,7 +102,7 @@ ESTADO DE VALIDACIÓN (3 NIVELES)
 [GREEN/GEOMETRIC] Espesor de pared apto para FDM: Pared de 2.40 mm (5 perímetros efectivos).
 [GREEN/GEOMETRIC] Acrílico y escalón de apoyo válidos: Área de acrílico: 2662.7 mm², superficie de apoyo frontal: 602.7 mm².
 [YELLOW/GEOMETRIC] 3 de 6 pestañas Snap-Fit ubicadas: Se omitieron ubicaciones en zonas estrechas, esquinas o radios cerrados para evitar rigidez excesiva o interferencia entre paredes.
-[YELLOW/MECHANICAL] Pestañas muy exigidas (deformación plástica / fatiga FDM): Deformación efectiva (4.35%) o FS=0.51 fuera del rango seguro de PETG (3%).
+[YELLOW/MECHANICAL] Pestañas muy exigidas (deformación plástica / fatiga FDM): Deformación efectiva (4.32%) o FS=0.52 fuera del rango seguro de PETG (3%).
 [YELLOW/GEOMETRIC] 3 de 6 puntos de retención colocados: Cantidad ajustada automáticamente para no invadir contraformas ni esquinas cerradas.
 [YELLOW/GEOMETRIC] Ningún módulo LED cabe en el área útil: Área útil interior: 1318.6 mm². Reduce las dimensiones del módulo o el margen respecto a paredes.
 [GREEN/GEOMETRIC] Cuerpo perimetral manifold válido: 1,330 triángulos · Volumen 37.19 cm³.

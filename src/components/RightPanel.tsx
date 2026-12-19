@@ -1,30 +1,24 @@
 import React, { useState } from 'react';
 import {
-  Archive,
   Box,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Cpu,
   Download,
   Droplets,
-  FileSpreadsheet,
-  FlaskConical,
   Layers,
   Lightbulb,
   Printer,
   Ruler,
-  ShieldAlert,
   ShieldPlus,
   Square,
   Wrench,
 } from 'lucide-react';
-import { MATERIAL_ENGINEERING_PROFILES, PRINTER_PROFILES } from '../cad/materialProfiles';
-import { getExportFileNames, sanitizeFilePrefix } from '../cad/threeMfExporter';
 import type {
   AcrylicRetentionMode,
   AssemblySystem,
   CableExitZone,
+  CombinedManufacturingProfile,
   CorporeoParams,
   DxfParseResult,
   EnvironmentProtectionMode,
@@ -32,13 +26,13 @@ import type {
   GasketType,
   GeneratedLetterResult,
   LedOrientation,
-  PrintMaterial,
-  PrinterProfileId,
   RightTabId,
   ScrewStandard,
 } from '../types/corporeo';
 import { LED_MODULE_PRESETS, SCREW_PRESETS } from '../types/defaults';
 import { AssemblySystemSelector } from './AssemblySystemSelector';
+import { ManufacturingConfigPanel } from './ManufacturingConfigPanel';
+import { SlicerExportPanel } from './SlicerExportPanel';
 import { NumericField } from './ui/NumericField';
 import { ValidationPanel } from './ValidationPanel';
 
@@ -47,9 +41,11 @@ interface RightPanelProps {
   params: CorporeoParams;
   dxfResult: DxfParseResult | null;
   generated: GeneratedLetterResult | null;
+  combinedProfiles: CombinedManufacturingProfile[];
   isExportingAll: boolean;
   onTabChange: (tab: RightTabId) => void;
   onUpdateParams: (patch: Partial<CorporeoParams>) => void;
+  onProfilesChange: (next: CombinedManufacturingProfile[]) => void;
   onSelectAssemblySystem: (sys: AssemblySystem) => void;
   onOpenCalibration: () => void;
   onExportBodyStl: () => void;
@@ -59,7 +55,9 @@ interface RightPanelProps {
   onExport3mf: () => void;
   onExportHardwareTxt: () => void;
   onExportLetterZip: () => void;
+  onExportFullProjectZip: () => void;
   onExportAllLettersZip: () => void;
+  onOpenInSlicer: (slicer: 'Bambu Studio' | 'OrcaSlicer') => Promise<string | null>;
 }
 
 const TABS: Array<{ id: RightTabId; label: string; icon: React.ReactNode }> = [
@@ -78,9 +76,11 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   params,
   dxfResult,
   generated,
+  combinedProfiles,
   isExportingAll,
   onTabChange,
   onUpdateParams,
+  onProfilesChange,
   onSelectAssemblySystem,
   onOpenCalibration,
   onExportBodyStl,
@@ -90,13 +90,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onExport3mf,
   onExportHardwareTxt,
   onExportLetterZip,
+  onExportFullProjectZip,
   onExportAllLettersZip,
+  onOpenInSlicer,
 }) => {
   const [showSystemCards, setShowSystemCards] = useState(false);
   const isSnapLike = params.assemblySystem === 'snap-fit' || params.assemblySystem === 'hybrid';
   const isScrewedLike =
     params.assemblySystem === 'mixed-screws' || params.assemblySystem === 'hybrid';
-  const matProfile = MATERIAL_ENGINEERING_PROFILES[params.printMaterial];
 
   const activeLetter =
     dxfResult?.letters.find((l) => l.id === generated?.letterId) ?? dxfResult?.letters[0];
@@ -107,14 +108,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
   const currentWidth = generated?.bbox2D.width ?? activeLetter?.bbox.width ?? 0;
   const currentHeight = generated?.bbox2D.height ?? activeLetter?.bbox.height ?? params.targetHeightMm;
-  const activePrefix = generated
-    ? sanitizeFilePrefix(generated.letterName || generated.letterId)
-    : 'PIEZA';
-  const exportNames = getExportFileNames(
-    activePrefix,
-    params.assemblySystem,
-    generated?.retainerPartName
-  );
 
   return (
     <aside className="w-80 lg:w-92 bg-[#16191e] border-l border-[#272c35] flex flex-col shrink-0 overflow-hidden select-none">
@@ -952,199 +945,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         )}
 
         {activeTab === 'material' && (
-          <div className="flex flex-col gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-              Material, Tolerancias e Impresión FDM
-            </h2>
-
-            <button
-              type="button"
-              onClick={onOpenCalibration}
-              className="w-full py-2 px-3 rounded bg-[#112a33] hover:bg-[#163844] border border-[#22d3ee]/45 text-[#67e8f9] text-[11px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <FlaskConical className="w-4 h-4" />
-              <span>Generar Probetas de Calibración</span>
-            </button>
-
-            <div className="flex flex-col gap-1 py-1 border-b border-[#232830]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Perfil de impresora</label>
-              <select
-                value={params.printerProfile}
-                onChange={(e) => {
-                  const id = e.target.value as PrinterProfileId;
-                  const p = PRINTER_PROFILES[id];
-                  onUpdateParams({
-                    printerProfile: id,
-                    printerToleranceMm: p.printerToleranceMm,
-                    guideLateralClearanceMm: p.guideLateralClearanceMm,
-                    snapClearanceMm: p.snapClearanceMm,
-                    acrylicLateralClearanceMm: p.acrylicLateralClearanceMm,
-                    slidingClearanceMm: p.slidingClearanceMm,
-                    shrinkageCompMm: p.shrinkageCompMm,
-                  });
-                }}
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
-              >
-                {(Object.keys(PRINTER_PROFILES) as PrinterProfileId[]).map((pid) => (
-                  <option key={pid} value={pid}>
-                    {PRINTER_PROFILES[pid].label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1 py-1 border-b border-[#232830]">
-              <label className="text-[11px] font-medium text-[#b8c2d0]">Material FDM</label>
-              <select
-                value={params.printMaterial}
-                onChange={(e) => onUpdateParams({ printMaterial: e.target.value as PrintMaterial })}
-                className="bg-[#121417] border border-[#2c323d] rounded px-2 py-1 text-[10.5px] text-[#e2e8f0] outline-none"
-              >
-                <option value="PETG">PETG (Recomendado Snap-Fit)</option>
-                <option value="ASA">ASA (Exterior UV)</option>
-                <option value="ABS">ABS (Alta tenacidad térmica)</option>
-                <option value="PLA">PLA (Interior — frágil en Z)</option>
-              </select>
-              <div
-                className={`mt-1 p-2 rounded border text-[9.5px] leading-snug ${
-                  matProfile.fatigueRisk === 'alto'
-                    ? 'bg-amber-950/35 border-amber-700/50 text-amber-200'
-                    : 'bg-[#121417] border-[#242933] text-[#9fb0c7]'
-                }`}
-              >
-                <div className="font-semibold">
-                  ε adm. Z: {matProfile.allowableStrainPercent}% · XY:{' '}
-                  {matProfile.allowableStrainPercentXY}% · Incert.: {matProfile.uncertaintyLevel}
-                </div>
-                <div className="opacity-85 mt-0.5">{matProfile.source}</div>
-              </div>
-            </div>
-
-            <NumericField
-              label="Tolerancia impresora (±)"
-              value={params.printerToleranceMm}
-              min={0.05}
-              max={0.5}
-              step={0.02}
-              onChange={(v) => onUpdateParams({ printerToleranceMm: v, printerProfile: 'custom' })}
-            />
-            <NumericField
-              label="Comp. contracción térmica"
-              value={params.shrinkageCompMm}
-              min={-0.5}
-              max={1.0}
-              step={0.05}
-              onChange={(v) => onUpdateParams({ shrinkageCompMm: v, printerProfile: 'custom' })}
-            />
-            <NumericField
-              label="Holgura deslizante general"
-              value={params.slidingClearanceMm}
-              min={0.1}
-              max={0.8}
-              step={0.05}
-              onChange={(v) => onUpdateParams({ slidingClearanceMm: v, printerProfile: 'custom' })}
-            />
-            <NumericField
-              label="Temp. de servicio"
-              value={params.serviceTempC}
-              unit="°C"
-              min={10}
-              max={85}
-              step={2}
-              onChange={(v) => onUpdateParams({ serviceTempC: v })}
-            />
-            <NumericField
-              label="Ciclos montaje esperados"
-              value={params.expectedCycles}
-              unit="ciclos"
-              min={1}
-              max={200}
-              step={5}
-              onChange={(v) => onUpdateParams({ expectedCycles: Math.round(v) })}
-            />
-            <NumericField
-              label="Factor de seguridad objetivo"
-              value={params.safetyFactorTarget}
-              unit="FS"
-              min={1.0}
-              max={3.0}
-              step={0.05}
-              onChange={(v) => onUpdateParams({ safetyFactorTarget: v })}
-            />
-
-            <div className="pt-2 border-t border-[#232830] flex flex-col gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8fa1b9]">
-                Parámetros de máquina FDM
-              </span>
-              <NumericField
-                label="Ancho de cama (X)"
-                value={params.bedWidthMm}
-                min={100}
-                max={1000}
-                step={10}
-                onChange={(v) => onUpdateParams({ bedWidthMm: v })}
-              />
-              <NumericField
-                label="Largo de cama (Y)"
-                value={params.bedDepthMm}
-                min={100}
-                max={1000}
-                step={10}
-                onChange={(v) => onUpdateParams({ bedDepthMm: v })}
-              />
-              <NumericField
-                label="Altura máx. (Z)"
-                value={params.maxPrintHeightMm}
-                min={50}
-                max={1000}
-                step={10}
-                onChange={(v) => onUpdateParams({ maxPrintHeightMm: v })}
-              />
-              <NumericField
-                label="Boquilla"
-                value={params.nozzleDiameterMm}
-                min={0.2}
-                max={1.2}
-                step={0.1}
-                onChange={(v) => onUpdateParams({ nozzleDiameterMm: v })}
-              />
-              <NumericField
-                label="Altura de capa"
-                value={params.layerHeightMm}
-                min={0.08}
-                max={0.6}
-                step={0.04}
-                onChange={(v) => onUpdateParams({ layerHeightMm: v })}
-              />
-              <NumericField
-                label="Perímetros"
-                value={params.perimetersCount}
-                unit="per."
-                min={1}
-                max={10}
-                step={1}
-                onChange={(v) => onUpdateParams({ perimetersCount: Math.round(v) })}
-              />
-              <NumericField
-                label="Relleno interior"
-                value={params.infillPercent}
-                unit="%"
-                min={0}
-                max={100}
-                step={5}
-                onChange={(v) => onUpdateParams({ infillPercent: Math.round(v) })}
-              />
-              <label className="flex items-center justify-between py-1 text-[10.5px] text-[#c3cddb] cursor-pointer">
-                <span>Orientar piezas planas en Z=0 al exportar</span>
-                <input
-                  type="checkbox"
-                  checked={params.orientBaseFlatForExport}
-                  onChange={(e) => onUpdateParams({ orientBaseFlatForExport: e.target.checked })}
-                  className="accent-[#3b82f6]"
-                />
-              </label>
-            </div>
-          </div>
+          <ManufacturingConfigPanel
+            params={params}
+            generated={generated}
+            profiles={combinedProfiles}
+            onProfilesChange={onProfilesChange}
+            onUpdateParams={onUpdateParams}
+            onOpenCalibration={onOpenCalibration}
+          />
         )}
 
         {activeTab === 'proteccion' && (
@@ -1384,108 +1192,23 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             )}
 
-            <div className="flex flex-col gap-1.5 pt-2 border-t border-[#252b35]">
-              {generated && !generated.canExportStl && (
-                <div className="p-2 rounded bg-rose-950/40 border border-rose-700/60 text-rose-200 text-[10px] flex items-center gap-1.5">
-                  <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
-                  <span>Corrige los errores críticos (ROJO) antes de exportar STL.</span>
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={!generated?.canExportStl}
-                onClick={onExportBodyStl}
-                className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
-              >
-                <span className="truncate">{exportNames.bodyStl}</span>
-                <Download className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                disabled={!generated?.canExportStl}
-                onClick={onExportBaseStl}
-                className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
-              >
-                <span className="truncate">{exportNames.baseStl}</span>
-                <Download className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
-              </button>
-
-              {generated?.retainerExportMesh && generated.retainerPartName && (
-                <button
-                  type="button"
-                  disabled={!generated.canExportStl}
-                  onClick={onExportRetainerStl}
-                  className="w-full py-1.5 px-3 rounded bg-[#142c24] hover:bg-[#1a3a2f] border border-emerald-700/50 disabled:opacity-40 text-[11px] font-medium text-emerald-200 flex items-center justify-between cursor-pointer"
-                >
-                  <span className="truncate">{exportNames.retainerStl}</span>
-                  <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                </button>
-              )}
-
-              <button
-                type="button"
-                disabled={!generated || generated.acrylicPolygons.length === 0}
-                onClick={onExportAcrylicDxf}
-                className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
-              >
-                <span className="truncate">{exportNames.acrylicDxf}</span>
-                <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                disabled={!generated?.canExportStl}
-                onClick={onExport3mf}
-                className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
-              >
-                <span className="truncate">{exportNames.threeMf}</span>
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#60a5fa] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                disabled={!generated}
-                onClick={onExportHardwareTxt}
-                className="w-full py-1.5 px-3 rounded bg-[#212733] hover:bg-[#2a3242] border border-[#354054] disabled:opacity-40 text-[11px] font-medium text-[#e2e8f0] flex items-center justify-between cursor-pointer"
-              >
-                <span className="truncate">Memoria Técnica & Protocolo (.txt)</span>
-                <FileSpreadsheet className="w-3.5 h-3.5 text-[#94a3b8] shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenCalibration}
-                className="w-full py-1.5 px-3 rounded bg-[#112a33] hover:bg-[#163844] border border-[#22d3ee]/45 text-[#67e8f9] text-[11px] font-semibold flex items-center justify-between cursor-pointer"
-              >
-                <span className="truncate">PROBETAS_CALIBRACION.stl</span>
-                <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                disabled={!generated?.canExportStl}
-                onClick={onExportLetterZip}
-                className="w-full mt-1 py-2.5 px-3 rounded bg-[#2563eb] hover:bg-[#1d4ed8] disabled:opacity-40 text-[12px] font-semibold text-white flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Archive className="w-4 h-4" />
-                <span>Descargar Paquete ZIP</span>
-              </button>
-
-              {dxfResult && dxfResult.letters.length > 1 && (
-                <button
-                  type="button"
-                  disabled={isExportingAll}
-                  onClick={onExportAllLettersZip}
-                  className="w-full py-2 px-3 rounded bg-[#1b2230] hover:bg-[#232d40] border border-[#334155] disabled:opacity-45 text-[11px] font-medium text-[#93c5fd] cursor-pointer"
-                >
-                  {isExportingAll
-                    ? 'Generando ZIP completo...'
-                    : `Exportar TODAS las letras (${dxfResult.letters.length})`}
-                </button>
-              )}
-            </div>
+            <SlicerExportPanel
+              params={params}
+              dxfResult={dxfResult}
+              generated={generated}
+              isExportingAll={isExportingAll}
+              onOpenCalibration={onOpenCalibration}
+              onExportBodyStl={onExportBodyStl}
+              onExportBaseStl={onExportBaseStl}
+              onExportRetainerStl={onExportRetainerStl}
+              onExportAcrylicDxf={onExportAcrylicDxf}
+              onExport3mf={onExport3mf}
+              onExportHardwareTxt={onExportHardwareTxt}
+              onExportLetterZip={onExportLetterZip}
+              onExportFullProjectZip={onExportFullProjectZip}
+              onExportAllLettersZip={onExportAllLettersZip}
+              onOpenInSlicer={onOpenInSlicer}
+            />
           </div>
         )}
       </div>

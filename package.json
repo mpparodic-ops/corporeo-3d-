@@ -16,6 +16,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "clipper2-js": "^1.2.4",
     "dxf-parser": "^1.1.2",
+    "jspdf": "^4.2.1",
     "jszip": "^3.10.1",
     "lucide-react": "^0.511.0",
     "manifold-3d": "^4.0.0",

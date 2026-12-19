@@ -6,8 +6,9 @@ import { generateLetterAssembly } from './cad/pipeline';
 import { exportBinaryStl } from './cad/stlExporter';
 import {
   buildHardwareReportText,
+  exportArranged3mfForSlicer,
+  exportFullProjectPackageZip,
   exportLetterPackageZip,
-  exportTo3mf,
   getExportFileNames,
   sanitizeFilePrefix,
 } from './cad/threeMfExporter';
@@ -20,11 +21,13 @@ import { SAMPLE_DXFS } from './samples/sampleDxfs';
 import {
   clearProjectFromLocalStorage,
   downloadBlob,
+  loadCombinedProfiles,
   loadProjectFromLocalStorage,
   saveProjectToLocalStorage,
 } from './storage/projectStorage';
 import type {
   AssemblySystem,
+  CombinedManufacturingProfile,
   ComponentId,
   ComponentVisibility,
   CorporeoParams,
@@ -51,6 +54,9 @@ export const App: React.FC = () => {
   const [generated, setGenerated] = useState<GeneratedLetterResult | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExportingAll, setIsExportingAll] = useState(false);
+  const [combinedProfiles, setCombinedProfiles] = useState<CombinedManufacturingProfile[]>(() =>
+    loadCombinedProfiles()
+  );
   const [calibrationOpen, setCalibrationOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
@@ -369,15 +375,36 @@ export const App: React.FC = () => {
 
   const handleExport3mf = async () => {
     if (!generated?.canExportStl || !generated.bodyMesh || !generated.baseMesh) return;
-    const bodyMesh = params.orientBaseFlatForExport
-      ? (generated.bodyExportMesh ?? generated.bodyMesh)
-      : generated.bodyMesh;
-    const baseMesh = generated.baseExportMesh ?? generated.baseMesh;
-    const bytes = await exportTo3mf([
-      { name: activeExportNames.bodyObjName, mesh: bodyMesh },
-      { name: activeExportNames.baseObjName, mesh: baseMesh },
-    ]);
-    downloadBlob(bytes, activeExportNames.threeMf);
+    const { bytes, fileName } = await exportArranged3mfForSlicer(generated, params);
+    downloadBlob(bytes, fileName, 'model/3mf');
+  };
+
+  const handleOpenInSlicer = async (
+    slicer: 'Bambu Studio' | 'OrcaSlicer'
+  ): Promise<string | null> => {
+    if (!generated?.canExportStl || !generated.bodyMesh || !generated.baseMesh) return null;
+    try {
+      const { bytes, fileName } = await exportArranged3mfForSlicer(generated, params);
+      downloadBlob(bytes, fileName, 'model/3mf');
+      return fileName;
+    } catch (err) {
+      setErrorBanner(
+        `No se pudo generar el 3MF para ${slicer}: ${err instanceof Error ? err.message : String(err)}`
+      );
+      return null;
+    }
+  };
+
+  const handleExportFullProjectZip = async () => {
+    if (!generated?.canExportStl) return;
+    try {
+      const { bytes, zipFileName } = await exportFullProjectPackageZip(generated, { params });
+      downloadBlob(bytes, zipFileName, 'application/zip');
+    } catch (err) {
+      setErrorBanner(
+        `Error al exportar proyecto completo: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
   };
 
   const handleExportHardwareTxt = () => {
@@ -545,9 +572,11 @@ export const App: React.FC = () => {
           params={params}
           dxfResult={dxfResult}
           generated={generated}
+          combinedProfiles={combinedProfiles}
           isExportingAll={isExportingAll}
           onTabChange={setActiveTab}
           onUpdateParams={handleUpdateParams}
+          onProfilesChange={setCombinedProfiles}
           onSelectAssemblySystem={handleSelectAssemblySystem}
           onOpenCalibration={() => setCalibrationOpen(true)}
           onExportBodyStl={handleExportBodyStl}
@@ -557,7 +586,9 @@ export const App: React.FC = () => {
           onExport3mf={handleExport3mf}
           onExportHardwareTxt={handleExportHardwareTxt}
           onExportLetterZip={handleExportLetterZip}
+          onExportFullProjectZip={handleExportFullProjectZip}
           onExportAllLettersZip={handleExportAllLettersZip}
+          onOpenInSlicer={handleOpenInSlicer}
         />
       </div>
 
@@ -566,6 +597,7 @@ export const App: React.FC = () => {
         params={params}
         onClose={() => setCalibrationOpen(false)}
         onApplyClearance={handleUpdateParams}
+        onProfilesChange={setCombinedProfiles}
       />
     </div>
   );

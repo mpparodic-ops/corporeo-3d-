@@ -76,8 +76,15 @@ export type FasteningMode = 'radial-perimeter' | 'axial-rear';
 export type ScrewStandard = 'M2.5' | 'M3' | 'M4' | 'custom';
 export type LedOrientation = 'auto' | 'horizontal' | 'vertical';
 export type CableExitZone = 'bottom' | 'center' | 'top' | 'left' | 'right' | 'none';
-export type PrintMaterial = 'PLA' | 'PETG' | 'ABS' | 'ASA';
-export type PrinterProfileId = 'standard-fdm' | 'precision-corexy' | 'draft-fast' | 'custom';
+export type PrintMaterial = 'PLA' | 'PLA_PLUS' | 'PETG' | 'ABS' | 'ASA';
+export type PrinterModelId = 'bambu-p1s' | 'elegoo-neptune-4-plus' | 'custom';
+export type PrinterProfileId =
+  | 'bambu-p1s'
+  | 'elegoo-neptune-4-plus'
+  | 'standard-fdm'
+  | 'precision-corexy'
+  | 'draft-fast'
+  | 'custom';
 export type AcrylicRetentionMode =
   | 'none-step-only'
   | 'integrated-clips'
@@ -198,7 +205,11 @@ export interface CorporeoParams {
   cableExitZone: CableExitZone;
   cableHoleDiameterMm: number;
 
-  // Impresión 3D
+  // Impresión 3D y perfil real máquina + filamento
+  printerModel: PrinterModelId;
+  activeProfileId: string;
+  filamentBrand: string;
+  slicerProfileName: string;
   bedWidthMm: number;
   bedDepthMm: number;
   maxPrintHeightMm: number;
@@ -208,6 +219,17 @@ export interface CorporeoParams {
   layerHeightMm: number;
   perimetersCount: number;
   infillPercent: number;
+  nozzleTempC: number;
+  bedTempC: number;
+  printSpeedMmS: number;
+  accelerationMmS2: number;
+  coolingFanPercent: number;
+  retractionMm: number;
+  // Compensación dimensional independiente por eje (separada de las holguras de encastre)
+  dimCompXMm: number;
+  dimCompYMm: number;
+  dimCompZMm: number;
+  bedPartGapMm: number;
 }
 
 export interface TransferableMeshData {
@@ -483,15 +505,129 @@ export type CameraPreset =
   | 'tab-detail'
   | 'housing-detail';
 
+export interface PrinterHardwareSpec {
+  id: PrinterModelId;
+  name: string;
+  shortName: string;
+  technology: 'FDM';
+  kinematics: string;
+  extruder: string;
+  enclosure: 'enclosed' | 'open' | 'configurable';
+  enclosureLabel: string;
+  bedWidthMm: number;
+  bedDepthMm: number;
+  maxPrintHeightMm: number;
+  maxNozzleTempC: number;
+  maxBedTempC: number;
+  maxSpeedMmS: number;
+  defaultSpeedMmS: number;
+  maxAccelerationMmS2: number;
+  defaultNozzleMm: number;
+  supportedNozzlesMm: number[];
+  sourceNote: string;
+  capabilities: string[];
+}
+
+export interface CombinedManufacturingProfile {
+  id: string;
+  name: string;
+  isBuiltIn: boolean;
+  printerModel: PrinterModelId;
+  material: PrintMaterial;
+  filamentBrand: string;
+  slicerProfileName: string;
+  // Impresión / Laminador
+  nozzleDiameterMm: number;
+  extrusionWidthMm: number;
+  layerHeightMm: number;
+  perimetersCount: number;
+  infillPercent: number;
+  nozzleTempC: number;
+  bedTempC: number;
+  printSpeedMmS: number;
+  accelerationMmS2: number;
+  coolingFanPercent: number;
+  retractionMm: number;
+  // Tolerancias y holguras de encastre (independientes de compensación dimensional)
+  printerToleranceMm: number;
+  snapClearanceMm: number;
+  guideLateralClearanceMm: number;
+  guideAxialClearanceMm: number;
+  acrylicLateralClearanceMm: number;
+  slidingClearanceMm: number;
+  shrinkageCompMm: number;
+  // Compensación dimensional independiente X/Y/Z (mm totales por dimensión o ajuste fino)
+  dimCompXMm: number;
+  dimCompYMm: number;
+  dimCompZMm: number;
+  // Adaptación mecánica de encastres
+  snapTabThicknessMm: number;
+  snapTabLengthMm: number;
+  snapRetentionHeightMm: number;
+  snapRootTaperRatio: number;
+  snapRootFilletMm: number;
+  wallThicknessMm: number;
+  notes: string;
+  calibratedPhysically: boolean;
+  updatedAt: string;
+}
+
+export interface OrientationRiskAssessment {
+  recommendedBodyOrientation: string;
+  recommendedBaseOrientation: string;
+  recommendedRetainerOrientation: string;
+  supportsRequired: boolean;
+  interlaminarRisk: 'bajo' | 'medio' | 'alto';
+  warpingRisk: 'bajo' | 'medio' | 'alto';
+  notes: string[];
+}
+
+export interface PlateLayoutItem {
+  name: string;
+  label: string;
+  widthMm: number;
+  depthMm: number;
+  heightMm: number;
+  /** Translation to apply to source mesh so its minX/minY sit at (plateX, plateY) and minZ at 0 */
+  translateX: number;
+  translateY: number;
+  translateZ: number;
+  plateX: number;
+  plateY: number;
+  rotated90: boolean;
+  fitsInBed: boolean;
+}
+
+export interface PlateLayoutReport {
+  printerModel: PrinterModelId;
+  printerName: string;
+  bedWidthMm: number;
+  bedDepthMm: number;
+  maxPrintHeightMm: number;
+  partGapMm: number;
+  items: PlateLayoutItem[];
+  allFitInBed: boolean;
+  hasCollisions: boolean;
+  usedWidthMm: number;
+  usedDepthMm: number;
+  maxHeightMm: number;
+  warnings: string[];
+}
+
 export interface SavedManufacturingProfile {
   id: string;
   name: string;
   material: PrintMaterial;
   printerProfile: PrinterProfileId;
+  printerModel?: PrinterModelId;
+  comboProfileId?: string;
   snapClearanceMm: number;
   guideLateralClearanceMm: number;
   acrylicLateralClearanceMm: number;
   printerToleranceMm: number;
+  dimCompXMm?: number;
+  dimCompYMm?: number;
+  dimCompZMm?: number;
   notes: string;
   updatedAt: string;
 }

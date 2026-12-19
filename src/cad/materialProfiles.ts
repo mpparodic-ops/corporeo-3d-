@@ -1,4 +1,12 @@
-import type { PrintMaterial, PrinterProfileId } from '../types/corporeo';
+import type {
+  CombinedManufacturingProfile,
+  CorporeoParams,
+  OrientationRiskAssessment,
+  PrintMaterial,
+  PrinterHardwareSpec,
+  PrinterModelId,
+  PrinterProfileId,
+} from '../types/corporeo';
 
 export interface MaterialEngineeringProfile {
   id: PrintMaterial;
@@ -53,6 +61,32 @@ export const MATERIAL_ENGINEERING_PROFILES: Record<PrintMaterial, MaterialEngine
     warnings: [
       'PLA sufre relajación de tensiones y fluencia bajo carga permanente cerca de LEDs (> 40 °C).',
       'La adhesión entre capas en Z es frágil frente a flexiones repetidas.',
+    ],
+  },
+  PLA_PLUS: {
+    id: 'PLA_PLUS',
+    label: 'PLA Plus (Editable según marca — interior / rigidez media)',
+    modulusGpa: 2.5,
+    yieldStrengthMpa: 45,
+    tensileStrengthMpa: 50,
+    interlayerFactorZ: 0.52,
+    allowableStrainPercentXY: 2.4,
+    allowableStrainPercent: 1.85,
+    fractureStrainPercent: 3.3,
+    maxServiceTempC: 55,
+    uvResistance: 'baja',
+    fatigueRisk: 'medio',
+    creepFactor: 1.32,
+    reductionFactor: 0.50,
+    source: 'Rango conservador estimado para PLA+ comercial (varía significativamente según marca y aditivos)',
+    testConditions: '23 °C, 0.2 mm capa, 3–4 perímetros; valores iniciales editables tras calibración',
+    uncertaintyLevel: 'alta',
+    recommendedOrientation: 'Preferir retenedores planos en XY o pestañas ahusadas con raíz reforzada; validar con probetas.',
+    summary:
+      'Mayor tenacidad al impacto que el PLA estándar, pero sus propiedades mecánicas y térmicas varían mucho entre marcas. Vigilar calor de LEDs.',
+    warnings: [
+      'Las formulaciones de PLA+ difieren ampliamente entre fabricantes (eSUN, Polymaker, Creality, Grilon3, etc.).',
+      'No se recomienda para exterior al sol ni flexiones cíclicas intensas sin validar con probetas físicas.',
     ],
   },
   PETG: {
@@ -147,7 +181,106 @@ export interface PrinterToleranceProfile {
   note: string;
 }
 
+export const PRINTER_HARDWARE_SPECS: Record<PrinterModelId, PrinterHardwareSpec> = {
+  'bambu-p1s': {
+    id: 'bambu-p1s',
+    name: 'Bambu Lab P1S',
+    shortName: 'P1S',
+    technology: 'FDM',
+    kinematics: 'CoreXY',
+    extruder: 'Direct Drive (all-metal hotend)',
+    enclosure: 'enclosed',
+    enclosureLabel: 'Cámara cerrada (acero, plástico y vidrio + filtro carbón)',
+    bedWidthMm: 256,
+    bedDepthMm: 256,
+    maxPrintHeightMm: 256,
+    maxNozzleTempC: 300,
+    maxBedTempC: 100,
+    maxSpeedMmS: 500,
+    defaultSpeedMmS: 200,
+    maxAccelerationMmS2: 20000,
+    defaultNozzleMm: 0.4,
+    supportedNozzlesMm: [0.2, 0.4, 0.6, 0.8],
+    sourceNote: 'Especificaciones oficiales publicadas por Bambu Lab (bambulab.com).',
+    capabilities: [
+      'Cámara cerrada apta para PETG, ABS y ASA (abrir puerta/tapa con PLA/PLA+ si la cámara supera 35 °C).',
+      'Ventilador auxiliar lateral y filtro de carbón activado integrado.',
+      'Boquilla 0.4 mm de acero inoxidable estándar; compatible con boquillas 0.2 / 0.4 / 0.6 / 0.8 mm.',
+    ],
+  },
+  'elegoo-neptune-4-plus': {
+    id: 'elegoo-neptune-4-plus',
+    name: 'Elegoo Neptune 4 Plus',
+    shortName: 'Neptune 4 Plus',
+    technology: 'FDM',
+    kinematics: 'Cartesiana (bed-slinger)',
+    extruder: 'Direct Drive doble engranaje (ratio 5.2:1)',
+    enclosure: 'open',
+    enclosureLabel: 'Estructura abierta (sin cámara cerrada)',
+    bedWidthMm: 320,
+    bedDepthMm: 320,
+    maxPrintHeightMm: 385,
+    maxNozzleTempC: 300,
+    maxBedTempC: 110,
+    maxSpeedMmS: 500,
+    defaultSpeedMmS: 250,
+    maxAccelerationMmS2: 12000,
+    defaultNozzleMm: 0.4,
+    supportedNozzlesMm: [0.2, 0.4, 0.6, 0.8],
+    sourceNote: 'Especificaciones oficiales publicadas por Elegoo (elegoo.com).',
+    capabilities: [
+      'Gran volumen de cama (320 × 320 × 385 mm) ideal para letras corpóreas de mayor tamaño en una sola pieza.',
+      'Estructura abierta: excelente para PLA y PLA+; requiere evitar corrientes de aire al imprimir PETG.',
+      'No se recomienda ABS/ASA en piezas grandes sin recinto externo por riesgo severo de warping y delaminación.',
+    ],
+  },
+  custom: {
+    id: 'custom',
+    name: 'Impresora Personalizada',
+    shortName: 'Custom',
+    technology: 'FDM',
+    kinematics: 'Configurable',
+    extruder: 'Configurable',
+    enclosure: 'configurable',
+    enclosureLabel: 'Configurable manualmente',
+    bedWidthMm: 256,
+    bedDepthMm: 256,
+    maxPrintHeightMm: 256,
+    maxNozzleTempC: 300,
+    maxBedTempC: 110,
+    maxSpeedMmS: 300,
+    defaultSpeedMmS: 150,
+    maxAccelerationMmS2: 8000,
+    defaultNozzleMm: 0.4,
+    supportedNozzlesMm: [0.2, 0.4, 0.6, 0.8, 1.0],
+    sourceNote: 'Parámetros definidos manualmente por el usuario.',
+    capabilities: ['Ajuste manual de volumen de cama, temperaturas, velocidades y tolerancias.'],
+  },
+};
+
 export const PRINTER_PROFILES: Record<PrinterProfileId, PrinterToleranceProfile> = {
+  'bambu-p1s': {
+    id: 'bambu-p1s',
+    label: 'Bambu Lab P1S (CoreXY 256×256×256)',
+    printerToleranceMm: 0.12,
+    guideLateralClearanceMm: 0.22,
+    snapClearanceMm: 0.22,
+    acrylicLateralClearanceMm: 0.22,
+    slidingClearanceMm: 0.26,
+    shrinkageCompMm: 0.0,
+    note: 'Estimación inicial conservadora para CoreXY P1S con boquilla 0.4 mm (pendiente de calibración física).',
+  },
+  'elegoo-neptune-4-plus': {
+    id: 'elegoo-neptune-4-plus',
+    label: 'Elegoo Neptune 4 Plus (320×320×385)',
+    printerToleranceMm: 0.16,
+    guideLateralClearanceMm: 0.26,
+    snapClearanceMm: 0.26,
+    acrylicLateralClearanceMm: 0.26,
+    slidingClearanceMm: 0.30,
+    shrinkageCompMm: 0.0,
+    note: 'Estimación inicial conservadora para cama móvil Neptune 4 Plus con boquilla 0.4 mm (pendiente de calibración física).',
+  },
   'standard-fdm': {
     id: 'standard-fdm',
     label: 'FDM Estándar (cartesiana / bedslinger)',
@@ -193,6 +326,366 @@ export const PRINTER_PROFILES: Record<PrinterProfileId, PrinterToleranceProfile>
     note: 'Valores ajustados manualmente por el usuario según ensayos físicos.',
   },
 };
+
+/**
+ * 6 independent built-in Machine + Filament manufacturing presets.
+ * ALL tolerances are explicitly labeled conservative initial estimates —
+ * calibrate physically with PROBETAS_CALIBRACION.stl before batch production.
+ */
+export const DEFAULT_COMBINED_PROFILES: CombinedManufacturingProfile[] = [
+  {
+    id: 'p1s-petg',
+    name: 'Bambu Lab P1S + PETG',
+    isBuiltIn: true,
+    printerModel: 'bambu-p1s',
+    material: 'PETG',
+    filamentBrand: 'Genérico PETG (editar marca)',
+    slicerProfileName: '0.20mm Standard @BBL P1S — PETG Encastres',
+    nozzleDiameterMm: 0.4,
+    extrusionWidthMm: 0.42,
+    layerHeightMm: 0.2,
+    perimetersCount: 4,
+    infillPercent: 25,
+    nozzleTempC: 245,
+    bedTempC: 75,
+    printSpeedMmS: 140,
+    accelerationMmS2: 8000,
+    coolingFanPercent: 35,
+    retractionMm: 0.8,
+    printerToleranceMm: 0.12,
+    snapClearanceMm: 0.25,
+    guideLateralClearanceMm: 0.25,
+    guideAxialClearanceMm: 0.15,
+    acrylicLateralClearanceMm: 0.25,
+    slidingClearanceMm: 0.28,
+    shrinkageCompMm: 0.0,
+    dimCompXMm: 0.0,
+    dimCompYMm: 0.0,
+    dimCompZMm: 0.0,
+    snapTabThicknessMm: 1.2,
+    snapTabLengthMm: 10.5,
+    snapRetentionHeightMm: 0.85,
+    snapRootTaperRatio: 1.35,
+    snapRootFilletMm: 1.2,
+    wallThicknessMm: 2.2,
+    notes: 'Combinación recomendada para Snap-Fit. Ventilación moderada (30–45%) para adhesión interlaminar Z. Estimación inicial pendiente de probetas.',
+    calibratedPhysically: false,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'p1s-pla-plus',
+    name: 'Bambu Lab P1S + PLA Plus',
+    isBuiltIn: true,
+    printerModel: 'bambu-p1s',
+    material: 'PLA_PLUS',
+    filamentBrand: 'PLA+ (editable según marca)',
+    slicerProfileName: '0.20mm Standard @BBL P1S — PLA+ Interior',
+    nozzleDiameterMm: 0.4,
+    extrusionWidthMm: 0.42,
+    layerHeightMm: 0.2,
+    perimetersCount: 4,
+    infillPercent: 25,
+    nozzleTempC: 215,
+    bedTempC: 60,
+    printSpeedMmS: 180,
+    accelerationMmS2: 10000,
+    coolingFanPercent: 75,
+    retractionMm: 0.8,
+    printerToleranceMm: 0.10,
+    snapClearanceMm: 0.22,
+    guideLateralClearanceMm: 0.22,
+    guideAxialClearanceMm: 0.15,
+    acrylicLateralClearanceMm: 0.22,
+    slidingClearanceMm: 0.25,
+    shrinkageCompMm: 0.0,
+    dimCompXMm: 0.0,
+    dimCompYMm: 0.0,
+    dimCompZMm: 0.0,
+    snapTabThicknessMm: 1.1,
+    snapTabLengthMm: 11.5,
+    snapRetentionHeightMm: 0.72,
+    snapRootTaperRatio: 1.35,
+    snapRootFilletMm: 1.4,
+    wallThicknessMm: 2.2,
+    notes: 'Mantener puerta/tapa superior entreabierta para evitar atascos por heat-creep. Pestañas más largas/finas para reducir deformación en PLA+. Pendiente de probetas.',
+    calibratedPhysically: false,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'p1s-pla',
+    name: 'Bambu Lab P1S + PLA',
+    isBuiltIn: true,
+    printerModel: 'bambu-p1s',
+    material: 'PLA',
+    filamentBrand: 'Genérico PLA (editar marca)',
+    slicerProfileName: '0.20mm Standard @BBL P1S — PLA Estándar',
+    nozzleDiameterMm: 0.4,
+    extrusionWidthMm: 0.42,
+    layerHeightMm: 0.2,
+    perimetersCount: 4,
+    infillPercent: 25,
+    nozzleTempC: 210,
+    bedTempC: 55,
+    printSpeedMmS: 200,
+    accelerationMmS2: 10000,
+    coolingFanPercent: 90,
+    retractionMm: 0.8,
+    printerToleranceMm: 0.10,
+    snapClearanceMm: 0.24,
+    guideLateralClearanceMm: 0.22,
+    guideAxialClearanceMm: 0.15,
+    acrylicLateralClearanceMm: 0.22,
+    slidingClearanceMm: 0.26,
+    shrinkageCompMm: 0.0,
+    dimCompXMm: 0.0,
+    dimCompYMm: 0.0,
+    dimCompZMm: 0.0,
+    snapTabThicknessMm: 1.0,
+    snapTabLengthMm: 12.5,
+    snapRetentionHeightMm: 0.65,
+    snapRootTaperRatio: 1.4,
+    snapRootFilletMm: 1.5,
+    wallThicknessMm: 2.2,
+    notes: 'ATENCIÓN: PLA es rígido y sufre fluencia con calor de LEDs. Geometría de pestaña suavizada; preferir sistema mixto con tornillos o retenedor XY. Pendiente de probetas.',
+    calibratedPhysically: false,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'n4p-petg',
+    name: 'Elegoo Neptune 4 Plus + PETG',
+    isBuiltIn: true,
+    printerModel: 'elegoo-neptune-4-plus',
+    material: 'PETG',
+    filamentBrand: 'Genérico PETG (editar marca)',
+    slicerProfileName: '0.20mm PETG — Neptune 4 Plus (conservador)',
+    nozzleDiameterMm: 0.4,
+    extrusionWidthMm: 0.44,
+    layerHeightMm: 0.2,
+    perimetersCount: 4,
+    infillPercent: 25,
+    nozzleTempC: 240,
+    bedTempC: 75,
+    printSpeedMmS: 100,
+    accelerationMmS2: 4500,
+    coolingFanPercent: 30,
+    retractionMm: 0.8,
+    printerToleranceMm: 0.16,
+    snapClearanceMm: 0.28,
+    guideLateralClearanceMm: 0.28,
+    guideAxialClearanceMm: 0.18,
+    acrylicLateralClearanceMm: 0.28,
+    slidingClearanceMm: 0.32,
+    shrinkageCompMm: 0.0,
+    dimCompXMm: 0.0,
+    dimCompYMm: 0.0,
+    dimCompZMm: 0.0,
+    snapTabThicknessMm: 1.25,
+    snapTabLengthMm: 11.0,
+    snapRetentionHeightMm: 0.85,
+    snapRootTaperRatio: 1.35,
+    snapRootFilletMm: 1.3,
+    wallThicknessMm: 2.4,
+    notes: 'Estructura abierta: evitar corrientes de aire y moderar velocidad en piezas altas por inercia de cama. Holguras conservadoras pendientes de probetas.',
+    calibratedPhysically: false,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'n4p-pla-plus',
+    name: 'Elegoo Neptune 4 Plus + PLA Plus',
+    isBuiltIn: true,
+    printerModel: 'elegoo-neptune-4-plus',
+    material: 'PLA_PLUS',
+    filamentBrand: 'PLA+ (editable según marca)',
+    slicerProfileName: '0.20mm PLA+ — Neptune 4 Plus',
+    nozzleDiameterMm: 0.4,
+    extrusionWidthMm: 0.44,
+    layerHeightMm: 0.2,
+    perimetersCount: 4,
+    infillPercent: 25,
+    nozzleTempC: 215,
+    bedTempC: 60,
+    printSpeedMmS: 140,
+    accelerationMmS2: 6000,
+    coolingFanPercent: 80,
+    retractionMm: 0.8,
+    printerToleranceMm: 0.15,
+    snapClearanceMm: 0.26,
+    guideLateralClearanceMm: 0.26,
+    guideAxialClearanceMm: 0.18,
+    acrylicLateralClearanceMm: 0.26,
+    slidingClearanceMm: 0.30,
+    shrinkageCompMm: 0.0,
+    dimCompXMm: 0.0,
+    dimCompYMm: 0.0,
+    dimCompZMm: 0.0,
+    snapTabThicknessMm: 1.1,
+    snapTabLengthMm: 12.0,
+    snapRetentionHeightMm: 0.72,
+    snapRootTaperRatio: 1.35,
+    snapRootFilletMm: 1.4,
+    wallThicknessMm: 2.4,
+    notes: 'Apto para letras grandes en cama de 320×320 mm. Revisar marca de PLA+ y validar tolerancias reales con PROBETAS_CALIBRACION.stl.',
+    calibratedPhysically: false,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+  {
+    id: 'n4p-pla',
+    name: 'Elegoo Neptune 4 Plus + PLA',
+    isBuiltIn: true,
+    printerModel: 'elegoo-neptune-4-plus',
+    material: 'PLA',
+    filamentBrand: 'Genérico PLA (editar marca)',
+    slicerProfileName: '0.20mm PLA — Neptune 4 Plus',
+    nozzleDiameterMm: 0.4,
+    extrusionWidthMm: 0.44,
+    layerHeightMm: 0.2,
+    perimetersCount: 4,
+    infillPercent: 25,
+    nozzleTempC: 210,
+    bedTempC: 60,
+    printSpeedMmS: 150,
+    accelerationMmS2: 6000,
+    coolingFanPercent: 95,
+    retractionMm: 0.8,
+    printerToleranceMm: 0.15,
+    snapClearanceMm: 0.28,
+    guideLateralClearanceMm: 0.26,
+    guideAxialClearanceMm: 0.18,
+    acrylicLateralClearanceMm: 0.26,
+    slidingClearanceMm: 0.32,
+    shrinkageCompMm: 0.0,
+    dimCompXMm: 0.0,
+    dimCompYMm: 0.0,
+    dimCompZMm: 0.0,
+    snapTabThicknessMm: 1.0,
+    snapTabLengthMm: 13.0,
+    snapRetentionHeightMm: 0.65,
+    snapRootTaperRatio: 1.4,
+    snapRootFilletMm: 1.5,
+    wallThicknessMm: 2.4,
+    notes: 'ATENCIÓN: PLA estándar no recomendado para desmontajes repetidos o LEDs calientes (>40°C). Usar preferentemente Opción A (mixto) o cambiar a PETG.',
+    calibratedPhysically: false,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
+export function combinedProfileToParamsPatch(
+  profile: CombinedManufacturingProfile
+): Partial<CorporeoParams> {
+  const spec = PRINTER_HARDWARE_SPECS[profile.printerModel] ?? PRINTER_HARDWARE_SPECS.custom;
+  const printerProfile: PrinterProfileId =
+    profile.printerModel === 'bambu-p1s'
+      ? 'bambu-p1s'
+      : profile.printerModel === 'elegoo-neptune-4-plus'
+        ? 'elegoo-neptune-4-plus'
+        : 'custom';
+
+  return {
+    activeProfileId: profile.id,
+    printerModel: profile.printerModel,
+    printerProfile,
+    printMaterial: profile.material,
+    filamentBrand: profile.filamentBrand,
+    slicerProfileName: profile.slicerProfileName,
+    bedWidthMm: spec.bedWidthMm,
+    bedDepthMm: spec.bedDepthMm,
+    maxPrintHeightMm: spec.maxPrintHeightMm,
+    nozzleDiameterMm: profile.nozzleDiameterMm,
+    extrusionWidthMm: profile.extrusionWidthMm,
+    layerHeightMm: profile.layerHeightMm,
+    perimetersCount: profile.perimetersCount,
+    infillPercent: profile.infillPercent,
+    nozzleTempC: profile.nozzleTempC,
+    bedTempC: profile.bedTempC,
+    printSpeedMmS: profile.printSpeedMmS,
+    accelerationMmS2: profile.accelerationMmS2,
+    coolingFanPercent: profile.coolingFanPercent,
+    retractionMm: profile.retractionMm,
+    printerToleranceMm: profile.printerToleranceMm,
+    snapClearanceMm: profile.snapClearanceMm,
+    guideLateralClearanceMm: profile.guideLateralClearanceMm,
+    guideAxialClearanceMm: profile.guideAxialClearanceMm,
+    interlockClearanceMm: profile.guideLateralClearanceMm,
+    acrylicLateralClearanceMm: profile.acrylicLateralClearanceMm,
+    slidingClearanceMm: profile.slidingClearanceMm,
+    shrinkageCompMm: profile.shrinkageCompMm,
+    dimCompXMm: profile.dimCompXMm,
+    dimCompYMm: profile.dimCompYMm,
+    dimCompZMm: profile.dimCompZMm,
+    snapTabThicknessMm: profile.snapTabThicknessMm,
+    snapTabLengthMm: profile.snapTabLengthMm,
+    snapRetentionHeightMm: profile.snapRetentionHeightMm,
+    snapRootTaperRatio: profile.snapRootTaperRatio,
+    snapRootFilletMm: profile.snapRootFilletMm,
+    wallThicknessMm: profile.wallThicknessMm,
+  };
+}
+
+export function assessOrientationRisk(params: CorporeoParams): OrientationRiskAssessment {
+  const spec = PRINTER_HARDWARE_SPECS[params.printerModel] ?? PRINTER_HARDWARE_SPECS.custom;
+  const isOpen = spec.enclosure === 'open';
+  const isSnapFamily = params.assemblySystem === 'snap-fit' || params.assemblySystem === 'hybrid';
+  const isHighTempMat = params.printMaterial === 'ABS' || params.printMaterial === 'ASA';
+  const isBrittleMat = params.printMaterial === 'PLA' || params.printMaterial === 'PLA_PLUS';
+
+  let interlaminarRisk: 'bajo' | 'medio' | 'alto' = 'bajo';
+  if (isSnapFamily && params.printMaterial === 'PLA') {
+    interlaminarRisk = 'alto';
+  } else if (isSnapFamily && (params.printMaterial === 'PLA_PLUS' || params.coolingFanPercent >= 70)) {
+    interlaminarRisk = 'medio';
+  } else if (params.acrylicRetentionMode === 'integrated-clips') {
+    interlaminarRisk = params.printMaterial === 'PETG' ? 'medio' : 'alto';
+  }
+
+  let warpingRisk: 'bajo' | 'medio' | 'alto' = 'bajo';
+  if (isHighTempMat && isOpen) {
+    warpingRisk = 'alto';
+  } else if (params.printMaterial === 'PETG' && isOpen) {
+    warpingRisk = 'medio';
+  } else if (params.targetHeightMm >= 220 && isOpen) {
+    warpingRisk = 'medio';
+  }
+
+  const notes: string[] = [];
+  if (params.orientBaseFlatForExport) {
+    notes.push('Cuerpo orientado boca abajo (frente en Z=0): evita soportes en el labio frontal del acrílico.');
+  } else {
+    notes.push('Cuerpo exportado en orientación de ensamblaje: puede requerir soportes internos en el rebaje del acrílico.');
+  }
+  if (isSnapFamily) {
+    notes.push(
+      'Las pestañas de la base se extruyen verticalmente (Z): la flexión actúa entre capas FDM. Reducir ventilación y usar 4+ perímetros mejora la unión Z.'
+    );
+  }
+  if (params.acrylicRetentionMode === 'retaining-frame' || params.acrylicRetentionMode === 'segmented-retainers') {
+    notes.push(
+      'Retenedor de acrílico exportado plano en XY: orientación óptima con filamentos continuos en dirección de flexión.'
+    );
+  }
+  if (isBrittleMat && isSnapFamily) {
+    notes.push(
+      `${params.printMaterial} tiene menor ductilidad en Z que PETG; considerar mayor longitud de pestaña o sistema mixto con tornillos.`
+    );
+  }
+  if (isHighTempMat && isOpen) {
+    notes.push(
+      `${spec.name} es de estructura abierta: riesgo alto de warping y delaminación con ${params.printMaterial} sin cerramiento.`
+    );
+  }
+  if (params.coolingFanPercent > 55 && params.printMaterial === 'PETG') {
+    notes.push('Ventilación > 55% con PETG debilita la adhesión entre capas; recomendado 25–45%.');
+  }
+
+  return {
+    recommendedBodyOrientation: 'Frente apoyado plano en cama (Z=0, sin soportes)',
+    recommendedBaseOrientation: 'Cara exterior plana en cama (Z=0, pestañas hacia arriba)',
+    recommendedRetainerOrientation: 'Plano en XY (Z=0, máxima resistencia a flexión)',
+    supportsRequired: !params.orientBaseFlatForExport,
+    interlaminarRisk,
+    warpingRisk,
+    notes,
+  };
+}
 
 export interface CantileverMechanicsInput {
   material: PrintMaterial;

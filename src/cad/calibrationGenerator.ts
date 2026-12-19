@@ -1,6 +1,10 @@
 import type { Manifold } from 'manifold-3d';
 import type { CorporeoParams, TransferableMeshData } from '../types/corporeo';
-import { MATERIAL_ENGINEERING_PROFILES, PRINTER_PROFILES } from './materialProfiles';
+import {
+  MATERIAL_ENGINEERING_PROFILES,
+  PRINTER_HARDWARE_SPECS,
+  PRINTER_PROFILES,
+} from './materialProfiles';
 import { extractMeshData, getManifold } from './manifoldInstance';
 import { buildTaperedSnapTabProfile } from './snapFitEngine';
 
@@ -13,25 +17,37 @@ export interface CalibrationSlotSpec {
   notches: number;
 }
 
+export interface CalibrationTabVariantSpec {
+  index: number; // 1..3 (number of tactile notches on handle)
+  label: string;
+  thicknessMm: number;
+  rootThicknessMm: number;
+  deltaMm: number;
+  fitHint: string;
+}
+
 export interface CalibrationCouponResult {
   mesh: TransferableMeshData;
   exportMesh: TransferableMeshData;
   slots: CalibrationSlotSpec[];
+  tabVariants: CalibrationTabVariantSpec[];
+  comboLabel: string;
   docText: string;
   nominalTabWidthMm: number;
   estimatedPrintNotes: string;
 }
 
 export const CALIBRATION_CLEARANCE_DELTAS = [-0.1, 0.0, 0.1, 0.2] as const;
+export const CALIBRATION_TAB_THICK_DELTAS = [-0.15, 0.0, 0.15] as const;
 
 export const PHYSICAL_TEST_PROTOCOL: string[] = [
-  '1. Imprimir PROBETAS_CALIBRACION.stl plano en Z=0 con el mismo filamento, boquilla, altura de capa y ventilación del lote final.',
-  '2. Dejar enfriar completamente la cama antes de retirar para evitar deformación térmica del brazo elástico.',
-  '3. Probar la lengüeta de prueba en las 4 ranuras (identificadas por 1 a 4 muescas frontales) y registrar la ranura con encastre firme y sin atasco.',
-  '4. Verificar el ciclo de montaje y desmontaje del gancho ahusado en el bloque de alojamiento usando la muesca trasera de liberación (mínimo 10 ciclos).',
-  '5. Inspeccionar la raíz de la pestaña con buena luz buscando blanqueamiento por tensión (stress whitening) o grietas entre capas Z.',
-  '6. Confirmar con el recorte real de acrílico (en la ranura de espesor) que entra suave sin flexión forzada ni juego excesivo.',
-  '7. Cargar la holgura ganadora en el perfil de fabricación local y regenerar las piezas antes de imprimir el lote completo.',
+  '1. Imprimir PROBETAS_CALIBRACION.stl plano en Z=0 con el mismo filamento, marca, impresora, boquilla, altura de capa y ventilación del lote final.',
+  '2. Dejar enfriar completamente la cama antes de retirar para evitar deformación térmica de los brazos elásticos.',
+  '3. Probar la lengüeta patrón en las 4 ranuras (identificadas por 1 a 4 muescas frontales): distinguir ajuste apretado (press-fit) vs deslizante.',
+  '4. Probar las 3 pestañas de prueba (1 a 3 muescas en el mango: fina, nominal y gruesa) en el bloque de alojamiento usando la muesca trasera de liberación (mín. 10 ciclos).',
+  '5. Inspeccionar la raíz de cada pestaña con buena luz buscando blanqueamiento por tensión (stress whitening) o microgrietas entre capas.',
+  '6. Medir las dimensiones exteriores del bloque de 82 × 26 mm con calibre para calcular la compensación dimensional X / Y / Z (separada de las holguras).',
+  '7. Confirmar con el recorte real de acrílico (en la ranura extrema derecha) y guardar la combinación ganadora en el perfil máquina + filamento antes del lote final.',
 ];
 
 function unionSafe(wasm: Awaited<ReturnType<typeof getManifold>>, parts: Manifold[]): Manifold {
@@ -59,11 +75,12 @@ function subtractSafe(
 }
 
 /**
- * Builds a single manifold STL plate containing:
- * - 4 graduated clearance slots (notch-coded 1..4) for guide/tab calibration
- * - A test snap-fit cantilever plug matching active tab parameters
+ * Builds a single manifold STL plate per Printer + Filament combo containing:
+ * - 4 graduated clearance slots (notch-coded 1..4) for guide/tab/press-vs-sliding fit calibration
+ * - A test tongue plug matching active wall thickness
+ * - 3 tapered snap-fit cantilever arms with varied tip thicknesses (-0.15, 0, +0.15 mm) flat in XY
  * - A matching pocket + pry-notch wall block
- * - A test acrylic thickness slot
+ * - An acrylic thickness test slot
  * All pieces sit flat at Z = 0 for immediate slicing without supports.
  */
 export async function generateCalibrationCoupons(
@@ -86,7 +103,7 @@ export async function generateCalibrationCoupons(
     };
   });
 
-  // --- Piece 1: 4-slot graduated clearance gauge block (flat at Z = 0) ---
+  // --- Piece 1: 4-slot graduated clearance gauge block + acrylic slot (flat at Z = 0) ---
   const gaugeW = 68;
   const gaugeD = 26;
   const gaugeH = 7.0;
@@ -96,7 +113,6 @@ export async function generateCalibrationCoupons(
   const gaugeCuts: Manifold[] = [];
   slots.forEach((slot, idx) => {
     const xCenter = 12 + idx * 14.5;
-    // Main clearance channel cut vertically from Y=gaugeD-slotLen to Y=gaugeD+1
     const ch = wasm.Manifold.cube([slot.slotWidthMm, slotLen + 1.5, gaugeH + 2], false).translate([
       xCenter - slot.slotWidthMm * 0.5,
       gaugeD - slotLen,
@@ -104,7 +120,6 @@ export async function generateCalibrationCoupons(
     ]);
     gaugeCuts.push(ch);
 
-    // Tactile identification notches on front edge (Y = 0): 1..4 triangular-like notches
     for (let n = 0; n < slot.notches; n++) {
       const spread = (slot.notches - 1) * 2.1;
       const nx = xCenter - spread * 0.5 + n * 2.1;
@@ -117,15 +132,7 @@ export async function generateCalibrationCoupons(
     }
   });
 
-  // Acrylic thickness test slot on the left face edge
   const acrSlotW = Math.max(1.5, params.acrylicThicknessMm + params.acrylicLateralClearanceMm * 2);
-  const acrCut = wasm.Manifold.cube([acrSlotW, 11, gaugeH + 2], false).translate([
-    2.5,
-    4.0,
-    -1,
-  ]);
-  // Move acrylic slot to right-side extension so it never crowds Slot 1
-  acrCut.delete();
   const extW = 14 + acrSlotW;
   const extBlock = wasm.Manifold.cube([extW, gaugeD, gaugeH], false).translate([gaugeW - 1, 0, 0]);
   gauge = unionSafe(wasm, [gauge, extBlock]);
@@ -137,7 +144,6 @@ export async function generateCalibrationCoupons(
   ]);
   gaugeCuts.push(acrCutReal);
 
-  // Small V-notch marker next to acrylic slot so user distinguishes it from clearance slots
   const acrMarker = wasm.Manifold.cube([1.4, 3.5, gaugeH + 2], false).translate([
     gaugeW + 6 + acrSlotW * 0.5 - 0.7,
     -0.5,
@@ -156,33 +162,59 @@ export async function generateCalibrationCoupons(
   ]);
   const plug = unionSafe(wasm, [plugBase, plugTongue]);
 
-  // --- Piece 3: Tapered Snap-Fit Tab Coupon (flat on its side so cantilever prints in XY!) ---
+  // --- Piece 3: 3 Tapered Snap-Fit Tab Coupons with varied thickness (flat XY) ---
   const tabLen = Math.max(7.0, Math.min(18, params.snapTabLengthMm));
-  const tabWidth = Math.max(5.0, Math.min(14, params.snapTabWidthMm));
-  const tabThick = Math.max(0.8, Math.min(2.6, params.snapTabThicknessMm));
+  const tabWidth = Math.max(5.0, Math.min(12, params.snapTabWidthMm));
+  const baseTabThick = Math.max(0.85, Math.min(2.4, params.snapTabThicknessMm));
   const taper = Math.max(1.0, Math.min(1.8, params.snapRootTaperRatio));
-  const rootThick = tabThick * taper;
   const retentionH = Math.max(0.35, Math.min(2.0, params.snapRetentionHeightMm));
 
-  const tabSpec = buildTaperedSnapTabProfile({
-    zRoot: 0,
-    tabLen,
-    tipThick: tabThick,
-    taperRatio: taper,
-    filletH: params.snapRootFilletMm,
-    hookH: retentionH,
-    entryAngleDeg: params.snapEntryAngleDeg,
-    releaseAngleDeg: params.snapReleaseAngleDeg,
+  const tabVariants: CalibrationTabVariantSpec[] = CALIBRATION_TAB_THICK_DELTAS.map((delta, idx) => {
+    const t = Math.max(0.7, Number((baseTabThick + delta).toFixed(2)));
+    const hint = idx === 0 ? 'Suave / mayor flexión' : idx === 1 ? 'Nominal del perfil' : 'Firme / mayor retención';
+    return {
+      index: idx + 1,
+      label: `Pestaña ${idx + 1} (${t.toFixed(2)} mm)`,
+      thicknessMm: t,
+      rootThicknessMm: Number((t * taper).toFixed(2)),
+      deltaMm: delta,
+      fitHint: hint,
+    };
   });
-  // Map (r, z) -> (z, r) so beam extends along +X from the handle at X=0 (optimal XY print layers!)
-  const flatTabPoly: Array<[number, number]> = tabSpec.profile.map(([r, z]) => [z, r]);
-  const cs = new wasm.CrossSection([flatTabPoly]);
-  const tabBeam = cs.extrude(tabWidth);
-  cs.delete();
-  const handle = wasm.Manifold.cube([14, 12, tabWidth], false).translate([-14, -6, 0]);
-  const tabCoupon = unionSafe(wasm, [handle, tabBeam]).translate([42, 40, 0]);
 
-  // --- Piece 4: Pocket + Wall Housing Coupon matching the tab (flat at Z = 0) ---
+  const tabCoupons: Manifold[] = tabVariants.map((variant, idx) => {
+    const tabSpec = buildTaperedSnapTabProfile({
+      zRoot: 0,
+      tabLen,
+      tipThick: variant.thicknessMm,
+      taperRatio: taper,
+      filletH: params.snapRootFilletMm,
+      hookH: retentionH,
+      entryAngleDeg: params.snapEntryAngleDeg,
+      releaseAngleDeg: params.snapReleaseAngleDeg,
+    });
+    const flatTabPoly: Array<[number, number]> = tabSpec.profile.map(([r, z]) => [z, r]);
+    const cs = new wasm.CrossSection([flatTabPoly]);
+    const tabBeam = cs.extrude(tabWidth);
+    cs.delete();
+
+    let handle = wasm.Manifold.cube([12, 10, tabWidth], false).translate([-12, -5, 0]);
+    const notchCuts: Manifold[] = [];
+    for (let n = 0; n < variant.index; n++) {
+      notchCuts.push(
+        wasm.Manifold.cube([1.1, 2.0, tabWidth + 2], false).translate([
+          -10 + n * 2.3,
+          3.4,
+          -1,
+        ])
+      );
+    }
+    handle = subtractSafe(wasm, handle, notchCuts);
+
+    return unionSafe(wasm, [handle, tabBeam]).translate([36, 39 + idx * 14, 0]);
+  });
+
+  // --- Piece 4: Pocket + Wall Housing Coupon matching the tabs (flat at Z = 0) ---
   const wallT = Math.max(2.0, params.wallThicknessMm);
   const pocketD = Math.max(0.5, Math.min(wallT - 0.55, params.snapPocketDepthMm));
   const housingBlock = wasm.Manifold.cube([18, 12 + wallT, tabWidth + 2], false);
@@ -197,26 +229,29 @@ export async function generateCalibrationCoupons(
     wallT - 0.2,
     -0.5,
   ]);
-  // Put back floor on pocket block so it sits solid
   const pocketBase = wasm.Manifold.cube([18, wallT + 6, 2.0], false);
   const housingWall = subtractSafe(wasm, housingBlock, [housingCavity, pocketCut, pryNotch]);
   const housingCoupon = unionSafe(wasm, [housingWall, pocketBase]).translate([62, 34, 0]);
 
-  // Combine all pieces cleanly separated on one plate at Z = 0
-  const kit = unionSafe(wasm, [gauge, plug, tabCoupon, housingCoupon]);
+  const kit = unionSafe(wasm, [gauge, plug, ...tabCoupons, housingCoupon]);
   const mesh = extractMeshData(kit);
   kit.delete();
 
   const mat = MATERIAL_ENGINEERING_PROFILES[params.printMaterial];
-  const printer = PRINTER_PROFILES[params.printerProfile];
+  const printerSpec = PRINTER_HARDWARE_SPECS[params.printerModel] ?? PRINTER_HARDWARE_SPECS.custom;
+  const printerTolProfile = PRINTER_PROFILES[params.printerProfile];
+  const comboLabel = `${printerSpec.name} + ${params.printMaterial === 'PLA_PLUS' ? 'PLA Plus' : params.printMaterial}`;
 
   const docLines = [
-    'CORPOREO 3D — KIT DE PROBETAS DE CALIBRACIÓN FDM',
-    '================================================',
-    `Material configurado: ${params.printMaterial} (${mat.label})`,
-    `Perfil de impresora: ${printer.label}`,
-    `Boquilla: Ø${params.nozzleDiameterMm.toFixed(2)} mm · Ancho extrusión: ${params.extrusionWidthMm.toFixed(2)} mm · Capa: ${params.layerHeightMm.toFixed(2)} mm`,
-    `Perímetros: ${params.perimetersCount} · Relleno: ${params.infillPercent}%`,
+    'CORPOREO 3D — KIT DE PROBETAS DE CALIBRACIÓN POR COMBINACIÓN FDM',
+    '================================================================',
+    `Combinación: ${comboLabel}`,
+    `Impresora: ${printerSpec.name} (${printerSpec.bedWidthMm}×${printerSpec.bedDepthMm}×${printerSpec.maxPrintHeightMm} mm · ${printerSpec.kinematics})`,
+    `Perfil tolerancia base: ${printerTolProfile.label}`,
+    `Material: ${params.printMaterial} (${mat.label}) · Marca: ${params.filamentBrand}`,
+    `Boquilla: Ø${params.nozzleDiameterMm.toFixed(2)} mm · Ancho línea: ${params.extrusionWidthMm.toFixed(2)} mm · Capa: ${params.layerHeightMm.toFixed(2)} mm`,
+    `Perímetros: ${params.perimetersCount} · Relleno: ${params.infillPercent}% · Temp.: ${params.nozzleTempC}°C / cama ${params.bedTempC}°C · Vent.: ${params.coolingFanPercent}%`,
+    `Compensación X/Y/Z activa: X ${params.dimCompXMm.toFixed(2)} / Y ${params.dimCompYMm.toFixed(2)} / Z ${params.dimCompZMm.toFixed(2)} mm`,
     '',
     'CONTENIDO DE PROBETAS_CALIBRACION.stl (todo plano en Z=0, sin soportes)',
     '----------------------------------------------------------------------',
@@ -225,9 +260,13 @@ export async function generateCalibrationCoupons(
       (s) =>
         `   - ${s.notches} muesca(s): Holgura ${s.clearanceMm.toFixed(2)} mm (Δ ${s.deltaMm >= 0 ? '+' : ''}${s.deltaMm.toFixed(2)} mm) · Ancho ranura ${s.slotWidthMm.toFixed(2)} mm`
     ),
-    `2. Ranura extrema derecha (1 muesca gruesa centrada): Prueba de espesor de acrílico (${params.acrylicThicknessMm.toFixed(2)} mm, ranura ${acrSlotW.toFixed(2)} mm).`,
-    `3. Lengüeta patrón: Espesor ${testTongueThick.toFixed(2)} mm (para probar en las 4 ranuras).`,
-    `4. Pestaña Snap-Fit ahusada (impresa plana en XY): Largo ${tabLen.toFixed(2)} mm · Punta ${tabThick.toFixed(2)} mm · Raíz ${rootThick.toFixed(2)} mm · Retención ${retentionH.toFixed(2)} mm.`,
+    `2. Ranura extrema derecha (1 muesca centrada): Prueba de espesor de acrílico (${params.acrylicThicknessMm.toFixed(2)} mm, ranura ${acrSlotW.toFixed(2)} mm).`,
+    `3. Lengüeta patrón: Espesor ${testTongueThick.toFixed(2)} mm (distinguir ajuste a presión vs deslizante).`,
+    '4. Tres (3) pestañas Snap-Fit ahusadas planas en XY (1 a 3 muescas en el mango):',
+    ...tabVariants.map(
+      (v) =>
+        `   - ${v.index} muesca(s): Punta ${v.thicknessMm.toFixed(2)} mm · Raíz ${v.rootThicknessMm.toFixed(2)} mm (${v.fitHint})`
+    ),
     `5. Bloque de alojamiento con muesca de liberación trasera (profundidad cavidad ${pocketD.toFixed(2)} mm).`,
     '',
     'PROTOCOLO DE ENSAYO FÍSICO (7 PASOS)',
@@ -236,17 +275,19 @@ export async function generateCalibrationCoupons(
     '',
     'AVISO IMPORTANTE',
     '----------------',
-    'Los cálculos del software son estimaciones teóricas conservadoras para FDM.',
+    'Las tolerancias iniciales del software son estimaciones teóricas conservadoras.',
     'Las pruebas físicas con esta probeta validan la holgura real de tu impresora,',
-    'tu lote de filamento, tu boquilla y tus parámetros de corte.',
+    'marca/lote de filamento, boquilla y compensación dimensional X/Y/Z.',
   ];
 
   return {
     mesh,
     exportMesh: mesh,
     slots,
+    tabVariants,
+    comboLabel,
     docText: docLines.join('\n'),
     nominalTabWidthMm: tabWidth,
-    estimatedPrintNotes: `Volumen aprox. ${(mesh.volumeMm3 / 1000).toFixed(1)} cm³ · Imprimir plano en Z=0 sin soportes.`,
+    estimatedPrintNotes: `${comboLabel} · Volumen aprox. ${(mesh.volumeMm3 / 1000).toFixed(1)} cm³ · Plano Z=0 sin soportes.`,
   };
 }

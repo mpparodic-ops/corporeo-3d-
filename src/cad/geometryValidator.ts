@@ -12,7 +12,7 @@ import type {
   ValidationSeverity,
   VirtualAssemblyReport,
 } from '../types/corporeo';
-import { MATERIAL_ENGINEERING_PROFILES } from './materialProfiles';
+import { MATERIAL_ENGINEERING_PROFILES, PRINTER_HARDWARE_SPECS } from './materialProfiles';
 
 export interface ValidationContext {
   letter: DetectedLetter;
@@ -273,6 +273,18 @@ export function validateLetterGeometry(ctx: ValidationContext): {
           'El PLA es rígido y propenso a fracturarse o perder retención con el tiempo/calor de LEDs. Se recomienda PETG, ASA o ABS para las pestañas flexibles.',
         recommendation: 'Cambiar a PETG (interior) o ASA (exterior), o usar retenedor independiente en plano XY.',
         confidence: 'media',
+      });
+    } else if (params.printMaterial === 'PLA_PLUS') {
+      push({
+        id: 'snap-pla-plus-brand',
+        component: 'impresion',
+        category: 'mechanical',
+        severity: 'yellow',
+        title: 'PLA Plus varía ampliamente según marca en encastres Snap-Fit',
+        detail:
+          'El PLA+ mejora ligeramente frente a PLA estándar, pero su módulo elástico y HDT cambian según fabricante. Vigila el calor de LEDs (> 45 °C).',
+        recommendation: 'Validar flexibilidad y retención con PROBETAS_CALIBRACION.stl del mismo carrete.',
+        confidence: 'baja',
       });
     }
 
@@ -641,6 +653,79 @@ export function validateLetterGeometry(ctx: ValidationContext): {
 
   checkBed(bodyMesh, 'Cuerpo');
   checkBed(baseExportMesh ?? baseMesh, 'Base');
+
+  // 9. Printer Hardware + Filament Compatibility Checks
+  const printerSpec = PRINTER_HARDWARE_SPECS[params.printerModel] ?? PRINTER_HARDWARE_SPECS.custom;
+  if (
+    printerSpec.enclosure === 'open' &&
+    (params.printMaterial === 'ABS' || params.printMaterial === 'ASA')
+  ) {
+    push({
+      id: 'printer-open-warping',
+      component: 'impresion',
+      category: 'mechanical',
+      severity: 'yellow',
+      title: `${params.printMaterial} en impresora abierta (${printerSpec.name})`,
+      detail:
+        'Sin cámara cerrada existe riesgo elevado de warping, contracción irregular y delaminación entre capas en letras medianas o grandes.',
+      recommendation: 'Utilizar Bambu Lab P1S (cámara cerrada) o cambiar a PETG.',
+      confidence: 'alta',
+    });
+  }
+  if (
+    printerSpec.enclosure === 'enclosed' &&
+    (params.printMaterial === 'PLA' || params.printMaterial === 'PLA_PLUS')
+  ) {
+    push({
+      id: 'printer-enclosed-pla-heat',
+      component: 'impresion',
+      category: 'mechanical',
+      severity: 'green',
+      title: `Nota de cámara cerrada (${printerSpec.name}) con ${params.printMaterial === 'PLA_PLUS' ? 'PLA Plus' : 'PLA'}`,
+      detail:
+        'Mantener puerta o tapa superior entreabierta para evitar exceso de temperatura en cámara (> 35 °C) y atascos por heat-creep.',
+      confidence: 'alta',
+    });
+  }
+  if (params.printMaterial === 'PETG' && params.coolingFanPercent > 55) {
+    push({
+      id: 'petg-high-cooling',
+      component: 'impresion',
+      category: 'mechanical',
+      severity: 'yellow',
+      title: `Ventilación alta (${params.coolingFanPercent}%) para PETG`,
+      detail:
+        'El enfriamiento excesivo reduce drásticamente la adhesión interlaminar Z en las pestañas de encastre.',
+      recommendation: 'Ajustar ventilación entre 25% y 45% en Bambu Studio / OrcaSlicer.',
+      confidence: 'media',
+    });
+  }
+  if (params.nozzleTempC > printerSpec.maxNozzleTempC || params.bedTempC > printerSpec.maxBedTempC) {
+    push({
+      id: 'printer-temp-exceeded',
+      component: 'impresion',
+      category: 'geometric',
+      severity: 'red',
+      title: 'Temperatura excede el límite del hardware configurado',
+      detail: `Boquilla ${params.nozzleTempC}/${printerSpec.maxNozzleTempC} °C · Cama ${params.bedTempC}/${printerSpec.maxBedTempC} °C.`,
+      confidence: 'alta',
+    });
+  }
+  if (
+    Math.abs(params.dimCompXMm) > 1e-4 ||
+    Math.abs(params.dimCompYMm) > 1e-4 ||
+    Math.abs(params.dimCompZMm) > 1e-4
+  ) {
+    push({
+      id: 'dim-comp-active',
+      component: 'impresion',
+      category: 'geometric',
+      severity: 'green',
+      title: 'Compensación dimensional X/Y/Z activa',
+      detail: `Aplicada independientemente de las holguras de encastre: X ${params.dimCompXMm >= 0 ? '+' : ''}${params.dimCompXMm.toFixed(2)} mm · Y ${params.dimCompYMm >= 0 ? '+' : ''}${params.dimCompYMm.toFixed(2)} mm · Z ${params.dimCompZMm >= 0 ? '+' : ''}${params.dimCompZMm.toFixed(2)} mm.`,
+      confidence: 'alta',
+    });
+  }
 
   const hasRed = issues.some((i) => i.severity === 'red');
   const hasYellow = issues.some((i) => i.severity === 'yellow');

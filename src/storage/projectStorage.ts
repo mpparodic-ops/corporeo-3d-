@@ -1,7 +1,13 @@
-import type { SavedManufacturingProfile, SavedProject } from '../types/corporeo';
+import { DEFAULT_COMBINED_PROFILES } from '../cad/materialProfiles';
+import type {
+  CombinedManufacturingProfile,
+  SavedManufacturingProfile,
+  SavedProject,
+} from '../types/corporeo';
 
 const STORAGE_KEY = 'corporeo3d_active_project_v1';
 const PROFILES_KEY = 'corporeo3d_manufacturing_profiles_v1';
+const COMBO_PROFILES_KEY = 'corporeo3d_combined_profiles_v1';
 
 export function saveProjectToLocalStorage(project: SavedProject): void {
   try {
@@ -63,6 +69,121 @@ export function deleteManufacturingProfile(profileId: string): SavedManufacturin
     // Ignore storage errors
   }
   return next;
+}
+
+function readStoredComboProfiles(): CombinedManufacturingProfile[] {
+  try {
+    const raw = localStorage.getItem(COMBO_PROFILES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CombinedManufacturingProfile[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredComboProfiles(items: CombinedManufacturingProfile[]): void {
+  try {
+    localStorage.setItem(COMBO_PROFILES_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+/**
+ * Loads all combined Printer + Filament profiles: the 6 built-in presets
+ * (with any user edits overlaid by id) plus user-created/duplicated custom profiles.
+ */
+export function loadCombinedProfiles(): CombinedManufacturingProfile[] {
+  const stored = readStoredComboProfiles();
+  const byId = new Map<string, CombinedManufacturingProfile>();
+  for (const b of DEFAULT_COMBINED_PROFILES) {
+    byId.set(b.id, b);
+  }
+  for (const s of stored) {
+    if (s && s.id && s.printerModel && s.material) {
+      byId.set(s.id, s);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+export function saveCombinedProfile(
+  profile: CombinedManufacturingProfile
+): CombinedManufacturingProfile[] {
+  const updated: CombinedManufacturingProfile = {
+    ...profile,
+    updatedAt: new Date().toISOString(),
+  };
+  const stored = readStoredComboProfiles().filter((p) => p.id !== updated.id);
+  writeStoredComboProfiles([updated, ...stored]);
+  return loadCombinedProfiles();
+}
+
+export function duplicateCombinedProfile(
+  source: CombinedManufacturingProfile,
+  newName?: string
+): { created: CombinedManufacturingProfile; profiles: CombinedManufacturingProfile[] } {
+  const created: CombinedManufacturingProfile = {
+    ...source,
+    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: newName?.trim() || `${source.name} (Copia)`,
+    isBuiltIn: false,
+    updatedAt: new Date().toISOString(),
+  };
+  const profiles = saveCombinedProfile(created);
+  return { created, profiles };
+}
+
+export function deleteCombinedProfile(profileId: string): CombinedManufacturingProfile[] {
+  const isBuiltIn = DEFAULT_COMBINED_PROFILES.some((b) => b.id === profileId);
+  const stored = readStoredComboProfiles().filter((p) => p.id !== profileId);
+  // Deleting a built-in override restores its factory defaults cleanly
+  writeStoredComboProfiles(stored);
+  void isBuiltIn;
+  return loadCombinedProfiles();
+}
+
+export function exportCombinedProfilesJson(profiles: CombinedManufacturingProfile[]): string {
+  return JSON.stringify(
+    {
+      format: 'corporeo3d-manufacturing-profiles',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      profiles,
+    },
+    null,
+    2
+  );
+}
+
+export function importCombinedProfilesJson(rawText: string): CombinedManufacturingProfile[] {
+  const parsed = JSON.parse(rawText) as {
+    format?: string;
+    profiles?: CombinedManufacturingProfile[];
+  };
+  const list = Array.isArray(parsed)
+    ? (parsed as CombinedManufacturingProfile[])
+    : Array.isArray(parsed?.profiles)
+      ? parsed.profiles
+      : null;
+  if (!list || list.length === 0) {
+    throw new Error('El archivo JSON no contiene perfiles de fabricación válidos.');
+  }
+  const stored = readStoredComboProfiles();
+  const map = new Map<string, CombinedManufacturingProfile>();
+  for (const s of stored) map.set(s.id, s);
+  for (const item of list) {
+    if (!item || typeof item.id !== 'string' || !item.printerModel || !item.material) {
+      continue;
+    }
+    map.set(item.id, {
+      ...item,
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  writeStoredComboProfiles(Array.from(map.values()));
+  return loadCombinedProfiles();
 }
 
 export function downloadBlob(

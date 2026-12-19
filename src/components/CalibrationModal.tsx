@@ -198,7 +198,15 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#050814]/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 z-50 bg-[#050814]/75 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Probetas de calibración y perfil de impresión"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="w-full max-w-2xl max-h-[90vh] bg-[#121A33]/96 border border-[#38BDF8]/30 rounded-[16px] shadow-[0_24px_64px_rgba(0,0,0,0.65),0_0_32px_rgba(123,97,255,0.16)] flex flex-col overflow-hidden text-[#F8FAFC]">
         <div className="px-4 py-3 bg-[#101319] border-b border-[#272f3d] flex items-center justify-between">
           <div className="flex items-center gap-2">

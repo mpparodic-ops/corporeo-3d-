@@ -169,7 +169,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   ];
 
   return (
-    <aside className="w-64 lg:w-72 bg-[#121A33]/92 border-r border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
+    <aside className="w-full lg:w-72 bg-[#121A33]/92 mp-pixel-edge border-r border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
       <div className="px-3 py-2.5 border-b border-[rgba(148,163,184,0.18)] flex items-center justify-between">
         <span className="text-[11px] font-semibold tracking-wider uppercase text-[#94a3b8]">
           Proyecto y Componentes

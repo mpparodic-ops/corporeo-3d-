@@ -110,7 +110,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const currentHeight = generated?.bbox2D.height ?? activeLetter?.bbox.height ?? params.targetHeightMm;
 
   return (
-    <aside className="w-80 lg:w-92 bg-[#121A33]/92 border-l border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
+    <aside className="w-full lg:w-88 xl:w-92 bg-[#121A33]/92 mp-pixel-edge border-l border-[rgba(148,163,184,0.18)] flex flex-col shrink-0 overflow-hidden select-none">
       {/* Compact 3-option Assembly System bar */}
       <div className="bg-[#0D1326] border-b border-[rgba(148,163,184,0.18)] px-2.5 py-2 flex flex-col gap-1.5 shrink-0">
         <div className="flex items-center justify-between gap-1">

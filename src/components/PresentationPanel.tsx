@@ -315,7 +315,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
   const currentStage = plan?.stages[activeStageIndex] ?? null;
 
   return (
-    <div className="flex-1 flex min-h-0 overflow-hidden bg-[#0B1020]">
+    <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden bg-[#0B1020]">
       {/* Main Studio Area: Viewport + Floating Timeline Bar in Animation Mode */}
       <div className="flex-1 flex flex-col min-w-0 relative">
         <StudioViewport
@@ -490,7 +490,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({ generated,
       </div>
 
       {/* Right Control Panel */}
-      <aside className="w-[330px] shrink-0 mp-surface-glass mp-pixel-edge border-l border-[rgba(148,163,184,0.18)] flex flex-col min-h-0">
+      <aside className="w-full md:w-[320px] lg:w-[340px] max-h-[44vh] md:max-h-none shrink-0 mp-surface-glass mp-pixel-edge border-t md:border-t-0 md:border-l border-[rgba(148,163,184,0.18)] flex flex-col min-h-0">
         {/* Sub-module switcher */}
         <div className="grid grid-cols-2 border-b border-[rgba(148,163,184,0.18)] p-1.5 gap-1.5 bg-[#0B1020]/70">
           <button

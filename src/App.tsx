@@ -12,12 +12,16 @@ import {
   getExportFileNames,
   sanitizeFilePrefix,
 } from './cad/threeMfExporter';
+import { AboutModal } from './components/AboutModal';
+import { BentoDashboard } from './components/BentoDashboard';
 import { CalibrationModal } from './components/CalibrationModal';
+import { FooterBar } from './components/FooterBar';
 import { HeaderBar } from './components/HeaderBar';
 import { LeftPanel } from './components/LeftPanel';
 import { PresentationPanel } from './components/PresentationPanel';
 import { RightPanel } from './components/RightPanel';
 import { Viewport3D } from './components/Viewport3D';
+import type { WorkflowSuggestion } from './cad/workflowAdvisor';
 import { SAMPLE_DXFS } from './samples/sampleDxfs';
 import {
   clearProjectFromLocalStorage,
@@ -39,11 +43,22 @@ import type {
   SavedProject,
 } from './types/corporeo';
 import { DEFAULT_PARAMS, DEFAULT_VISIBILITY, UNIT_TO_MM } from './types/defaults';
+import {
+  DEFAULT_UI_PREFERENCES,
+  loadUiPreferences,
+  saveUiPreferences,
+  type UiPreferences,
+} from './types/preferences';
 import type { WorkspaceMode } from './types/studio';
 import type { WorkerGenerateRequest, WorkerGenerateResponse } from './workers/geometry.worker';
 
 export const App: React.FC = () => {
-  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('cad');
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('bento');
+  const [mobileCadPane, setMobileCadPane] = useState<'left' | 'viewport' | 'right'>('viewport');
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [uiPrefs, setUiPrefs] = useState<UiPreferences>(() => loadUiPreferences());
+  const [undoParams, setUndoParams] = useState<CorporeoParams | null>(null);
+  const [lastAppliedLabel, setLastAppliedLabel] = useState<string | null>(null);
   const [params, setParams] = useState<CorporeoParams>(DEFAULT_PARAMS);
   const [visibility, setVisibility] = useState<ComponentVisibility>(DEFAULT_VISIBILITY);
   const [activeTab, setActiveTab] = useState<RightTabId>('geometria');
@@ -94,6 +109,16 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Sync accessibility attributes on root <html> and persist UI preferences
+  useEffect(() => {
+    const root = document.documentElement;
+    if (uiPrefs.highContrast) root.setAttribute('data-contrast', 'high');
+    else root.removeAttribute('data-contrast');
+    if (uiPrefs.reducedMotion) root.setAttribute('data-motion', 'reduced');
+    else root.removeAttribute('data-motion');
+    saveUiPreferences(uiPrefs);
+  }, [uiPrefs]);
+
   // Restore saved project from localStorage on initial load
   useEffect(() => {
     const saved = loadProjectFromLocalStorage();
@@ -103,6 +128,7 @@ export const App: React.FC = () => {
       setSourceFileName(saved.fileName);
       setSourceDxfText(saved.dxfText);
       setSelectedLetterId(saved.selectedLetterId);
+      setWorkspaceMode('cad');
     }
   }, []);
 
@@ -252,6 +278,48 @@ export const App: React.FC = () => {
 
   const handleUpdateParams = useCallback((patch: Partial<CorporeoParams>) => {
     setParams((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleUpdateUiPreferences = useCallback((patch: Partial<UiPreferences>) => {
+    setUiPrefs((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleApplySuggestion = useCallback(
+    (suggestion: WorkflowSuggestion) => {
+      if (suggestion.sampleId) {
+        handleLoadSample(suggestion.sampleId);
+      }
+      if (suggestion.patch) {
+        setUndoParams(params);
+        setLastAppliedLabel(suggestion.title);
+        setParams((prev) => ({ ...prev, ...suggestion.patch }));
+      }
+      if (suggestion.targetMode) {
+        setWorkspaceMode(suggestion.targetMode);
+      }
+    },
+    [handleLoadSample, params]
+  );
+
+  const handleUndoSuggestion = useCallback(() => {
+    if (!undoParams) return;
+    setParams(undoParams);
+    setUndoParams(null);
+    setLastAppliedLabel(null);
+  }, [undoParams]);
+
+  const handleLocalDataCleared = useCallback(() => {
+    setUiPrefs(DEFAULT_UI_PREFERENCES);
+    setUndoParams(null);
+    setLastAppliedLabel(null);
+    setSourceFileName(null);
+    setSourceDxfText(null);
+    setDxfResult(null);
+    setSelectedLetterId(null);
+    setGenerated(null);
+    setSelectedComponent(null);
+    setCombinedProfiles(loadCombinedProfiles());
+    setWorkspaceMode('bento');
   }, []);
 
   const handleSelectAssemblySystem = useCallback((sys: AssemblySystem) => {
@@ -516,23 +584,38 @@ export const App: React.FC = () => {
         const f = e.dataTransfer.files?.[0];
         if (f && f.name.toLowerCase().endsWith('.dxf')) {
           void handleImportDxfFile(f);
+          setWorkspaceMode('cad');
         }
       }}
     >
+      <a href="#main-content" className="mp-skip-link">
+        Saltar al contenido principal
+      </a>
+
       <HeaderBar
         workspaceMode={workspaceMode}
         onWorkspaceModeChange={setWorkspaceMode}
         isGenerating={isGenerating}
         generationTimeMs={generated?.generationTimeMs ?? null}
         hasProject={Boolean(sourceDxfText)}
-        onLoadSample={handleLoadSample}
+        onLoadSample={(sid) => {
+          handleLoadSample(sid);
+          if (workspaceMode === 'bento') setWorkspaceMode('cad');
+        }}
         onSaveProjectFile={handleSaveProjectFile}
-        onLoadProjectFile={handleLoadProjectFile}
+        onLoadProjectFile={(f) => {
+          void handleLoadProjectFile(f);
+          setWorkspaceMode('cad');
+        }}
         onResetAll={handleResetAll}
+        onOpenAbout={() => setAboutOpen(true)}
       />
 
       {errorBanner && (
-        <div className="bg-rose-950/75 border-b border-rose-700/70 px-4 py-1.5 text-[11px] text-rose-200 flex items-center justify-between shrink-0">
+        <div
+          role="alert"
+          className="bg-rose-950/75 border-b border-rose-700/70 px-4 py-1.5 text-[11px] text-rose-200 flex items-center justify-between shrink-0"
+        >
           <span>{errorBanner}</span>
           <button
             type="button"
@@ -544,62 +627,136 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {workspaceMode === 'studio' ? (
-        <PresentationPanel generated={generated} params={params} />
+      {workspaceMode === 'bento' ? (
+        <BentoDashboard
+          dxfResult={dxfResult}
+          generated={generated}
+          params={params}
+          isGenerating={isGenerating}
+          showContextualHints={uiPrefs.showContextualHints}
+          canUndoSuggestion={Boolean(undoParams)}
+          lastAppliedLabel={lastAppliedLabel}
+          onImportDxfFile={handleImportDxfFile}
+          onLoadSample={handleLoadSample}
+          onSelectAssemblySystem={handleSelectAssemblySystem}
+          onSwitchMode={setWorkspaceMode}
+          onOpenCalibration={() => setCalibrationOpen(true)}
+          onApplySuggestion={handleApplySuggestion}
+          onUndoSuggestion={handleUndoSuggestion}
+        />
+      ) : workspaceMode === 'studio' ? (
+        <main id="main-content" className="flex-1 flex min-h-0 overflow-hidden">
+          <PresentationPanel generated={generated} params={params} />
+        </main>
       ) : (
-        <div className="flex-1 flex min-h-0 overflow-hidden">
-          <LeftPanel
-            dxfResult={dxfResult}
-            params={params}
-            selectedLetterId={selectedLetterId}
-            selectedComponent={selectedComponent}
-            visibility={visibility}
-            generated={generated}
-            onImportDxfFile={handleImportDxfFile}
-            onUnitChange={handleUnitChange}
-            onRepairSmallGaps={(maxGapMm) => handleUpdateParams({ autoCloseGapMm: maxGapMm })}
-            onSelectLetter={setSelectedLetterId}
-            onSelectComponent={setSelectedComponent}
-            onToggleVisibility={handleToggleVisibility}
-            onDeleteProject={handleDeleteProject}
-          />
+        <div id="main-content" className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          {/* Progressive mobile/compact pane switcher (< lg) */}
+          <div
+            className="lg:hidden grid grid-cols-3 bg-[#0D1326] border-b border-[rgba(148,163,184,0.18)] p-1 gap-1 shrink-0"
+            role="tablist"
+            aria-label="Paneles de trabajo en pantalla compacta"
+          >
+            {(
+              [
+                { id: 'left', label: 'Archivos y capas' },
+                { id: 'viewport', label: 'Lienzo 3D' },
+                { id: 'right', label: 'Parámetros' },
+              ] as const
+            ).map((pane) => (
+              <button
+                key={pane.id}
+                type="button"
+                role="tab"
+                aria-selected={mobileCadPane === pane.id}
+                onClick={() => setMobileCadPane(pane.id)}
+                className={`h-8 rounded-[8px] text-[11px] font-semibold cursor-pointer ${
+                  mobileCadPane === pane.id
+                    ? 'mp-gradient-active'
+                    : 'text-[#94A3B8] hover:text-white'
+                }`}
+              >
+                {pane.label}
+              </button>
+            ))}
+          </div>
 
-          <Viewport3D
-            dxfResult={dxfResult}
-            generated={generated}
-            params={params}
-            visibility={visibility}
-            selectedComponent={selectedComponent}
-            isGenerating={isGenerating}
-            onSelectComponent={setSelectedComponent}
-            onOpenValidationTab={() => setActiveTab('exportacion')}
-          />
+          <div className="flex-1 flex min-h-0 overflow-hidden">
+            <div className={`${mobileCadPane === 'left' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto min-h-0`}>
+              <LeftPanel
+                dxfResult={dxfResult}
+                params={params}
+                selectedLetterId={selectedLetterId}
+                selectedComponent={selectedComponent}
+                visibility={visibility}
+                generated={generated}
+                onImportDxfFile={handleImportDxfFile}
+                onUnitChange={handleUnitChange}
+                onRepairSmallGaps={(maxGapMm) => handleUpdateParams({ autoCloseGapMm: maxGapMm })}
+                onSelectLetter={setSelectedLetterId}
+                onSelectComponent={setSelectedComponent}
+                onToggleVisibility={handleToggleVisibility}
+                onDeleteProject={handleDeleteProject}
+              />
+            </div>
 
-          <RightPanel
-            activeTab={activeTab}
-            params={params}
-            dxfResult={dxfResult}
-            generated={generated}
-            combinedProfiles={combinedProfiles}
-            isExportingAll={isExportingAll}
-            onTabChange={setActiveTab}
-            onUpdateParams={handleUpdateParams}
-            onProfilesChange={setCombinedProfiles}
-            onSelectAssemblySystem={handleSelectAssemblySystem}
-            onOpenCalibration={() => setCalibrationOpen(true)}
-            onExportBodyStl={handleExportBodyStl}
-            onExportBaseStl={handleExportBaseStl}
-            onExportRetainerStl={handleExportRetainerStl}
-            onExportAcrylicDxf={handleExportAcrylicDxf}
-            onExport3mf={handleExport3mf}
-            onExportHardwareTxt={handleExportHardwareTxt}
-            onExportLetterZip={handleExportLetterZip}
-            onExportFullProjectZip={handleExportFullProjectZip}
-            onExportAllLettersZip={handleExportAllLettersZip}
-            onOpenInSlicer={handleOpenInSlicer}
-          />
+            <div className={`${mobileCadPane === 'viewport' ? 'flex' : 'hidden'} lg:flex flex-1 min-w-0 min-h-0`}>
+              <Viewport3D
+                dxfResult={dxfResult}
+                generated={generated}
+                params={params}
+                visibility={visibility}
+                selectedComponent={selectedComponent}
+                isGenerating={isGenerating}
+                onSelectComponent={setSelectedComponent}
+                onOpenValidationTab={() => {
+                  setActiveTab('exportacion');
+                  setMobileCadPane('right');
+                }}
+              />
+            </div>
+
+            <div className={`${mobileCadPane === 'right' ? 'flex w-full' : 'hidden'} lg:flex lg:w-auto min-h-0`}>
+              <RightPanel
+                activeTab={activeTab}
+                params={params}
+                dxfResult={dxfResult}
+                generated={generated}
+                combinedProfiles={combinedProfiles}
+                isExportingAll={isExportingAll}
+                onTabChange={setActiveTab}
+                onUpdateParams={handleUpdateParams}
+                onProfilesChange={setCombinedProfiles}
+                onSelectAssemblySystem={handleSelectAssemblySystem}
+                onOpenCalibration={() => setCalibrationOpen(true)}
+                onExportBodyStl={handleExportBodyStl}
+                onExportBaseStl={handleExportBaseStl}
+                onExportRetainerStl={handleExportRetainerStl}
+                onExportAcrylicDxf={handleExportAcrylicDxf}
+                onExport3mf={handleExport3mf}
+                onExportHardwareTxt={handleExportHardwareTxt}
+                onExportLetterZip={handleExportLetterZip}
+                onExportFullProjectZip={handleExportFullProjectZip}
+                onExportAllLettersZip={handleExportAllLettersZip}
+                onOpenInSlicer={handleOpenInSlicer}
+              />
+            </div>
+          </div>
         </div>
       )}
+
+      <FooterBar
+        onOpenAbout={() => setAboutOpen(true)}
+        highContrast={uiPrefs.highContrast}
+        reducedMotion={uiPrefs.reducedMotion}
+      />
+
+      <AboutModal
+        open={aboutOpen}
+        preferences={uiPrefs}
+        onUpdatePreferences={handleUpdateUiPreferences}
+        onClose={() => setAboutOpen(false)}
+        onLocalDataCleared={handleLocalDataCleared}
+      />
 
       <CalibrationModal
         open={calibrationOpen}

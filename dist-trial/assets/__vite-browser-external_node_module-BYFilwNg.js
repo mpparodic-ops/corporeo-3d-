@@ -1,0 +1,1 @@
+new Proxy({},{get(t,o){const e="node:module";throw new Error(`Module "${e}" has been externalized for browser compatibility. Cannot access "${e}.${o}" in client code.  See https://vite.dev/guide/troubleshooting.html#module-externalized-for-browser-compatibility for more details.`)}});

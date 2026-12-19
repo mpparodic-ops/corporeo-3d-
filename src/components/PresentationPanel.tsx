@@ -47,6 +47,8 @@ import {
   type StudioSubTab,
 } from '../types/studio';
 import { StudioViewport, type StudioViewportHandle } from './StudioViewport';
+import { useLicense } from '../license/LicenseContext';
+import { CreditBadge } from './license/CreditBadge';
 
 interface PresentationPanelProps {
   generated: GeneratedLetterResult | null;
@@ -104,6 +106,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({
   params,
   mode,
 }) => {
+  const { executeLicensed } = useLicense();
   const viewportRef = useRef<StudioViewportHandle | null>(null);
 
   const [subTab, setSubTab] = useState<StudioSubTab>(
@@ -229,78 +232,90 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({
 
   const handleExportAnimation = async () => {
     if (!viewportRef.current || !plan || !generated) return;
-    setIsPlaying(false);
-    setIsExporting(true);
-    setExportProgress(0);
-    setExportStatus('Preparando exportación...');
-    setExportNotice(null);
-    try {
-      const res = await viewportRef.current.exportAnimation(animExport, (frac, st) => {
-        setExportProgress(frac);
-        setExportStatus(st);
-      });
-      downloadBlob(res.bytes, res.fileName, res.mimeType);
-      setExportNotice({
-        kind: res.usedFallback ? 'warn' : 'ok',
-        text: res.note
-          ? `${res.fileName} descargado. ${res.note}`
-          : `${res.fileName} descargado correctamente.`,
-      });
-    } catch (err) {
-      setExportNotice({
-        kind: 'err',
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    await executeLicensed('export_assembly_anim', async () => {
+      setIsPlaying(false);
+      setIsExporting(true);
+      setExportProgress(0);
+      setExportStatus('Preparando exportación...');
+      setExportNotice(null);
+      try {
+        const res = await viewportRef.current!.exportAnimation(animExport, (frac, st) => {
+          setExportProgress(frac);
+          setExportStatus(st);
+        });
+        downloadBlob(res.bytes, res.fileName, res.mimeType);
+        setExportNotice({
+          kind: res.usedFallback ? 'warn' : 'ok',
+          text: res.note
+            ? `${res.fileName} descargado. ${res.note}`
+            : `${res.fileName} descargado correctamente.`,
+        });
+        return true;
+      } catch (err) {
+        setExportNotice({
+          kind: 'err',
+          text: err instanceof Error ? err.message : String(err),
+        });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
+      }
+    });
   };
 
   const handleExportStill = async () => {
     if (!viewportRef.current || !generated) return;
-    setIsExporting(true);
-    setExportStatus(`Renderizando ${stillExport.width}×${stillExport.height}...`);
-    setExportNotice(null);
-    try {
-      const res = await viewportRef.current.exportStill(stillExport);
-      downloadBlob(res.bytes, res.fileName, res.mimeType);
-      setExportNotice({
-        kind: 'ok',
-        text: `Imagen ${res.fileName} generada (${stillExport.width}×${stillExport.height}).`,
-      });
-    } catch (err) {
-      setExportNotice({
-        kind: 'err',
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    await executeLicensed('export_studio_render', async () => {
+      setIsExporting(true);
+      setExportStatus(`Renderizando ${stillExport.width}×${stillExport.height}...`);
+      setExportNotice(null);
+      try {
+        const res = await viewportRef.current!.exportStill(stillExport);
+        downloadBlob(res.bytes, res.fileName, res.mimeType);
+        setExportNotice({
+          kind: 'ok',
+          text: `Imagen ${res.fileName} generada (${stillExport.width}×${stillExport.height}).`,
+        });
+        return true;
+      } catch (err) {
+        setExportNotice({
+          kind: 'err',
+          text: err instanceof Error ? err.message : String(err),
+        });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
+      }
+    });
   };
 
   const handleExportMultiAngle = async () => {
     if (!viewportRef.current || !generated) return;
-    setIsExporting(true);
-    setExportStatus('Renderizando serie multiángulo (4 vistas)...');
-    setExportNotice(null);
-    try {
-      const res = await viewportRef.current.exportMultiAngle(stillExport);
-      downloadBlob(res.bytes, res.fileName, res.mimeType);
-      setExportNotice({
-        kind: 'ok',
-        text: `Serie de 4 vistas empaquetada en ${res.fileName}.`,
-      });
-    } catch (err) {
-      setExportNotice({
-        kind: 'err',
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    await executeLicensed('export_studio_render', async () => {
+      setIsExporting(true);
+      setExportStatus('Renderizando serie multiángulo (4 vistas)...');
+      setExportNotice(null);
+      try {
+        const res = await viewportRef.current!.exportMultiAngle(stillExport);
+        downloadBlob(res.bytes, res.fileName, res.mimeType);
+        setExportNotice({
+          kind: 'ok',
+          text: `Serie de 4 vistas empaquetada en ${res.fileName}.`,
+        });
+        return true;
+      } catch (err) {
+        setExportNotice({
+          kind: 'err',
+          text: err instanceof Error ? err.message : String(err),
+        });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
+      }
+    });
   };
 
   const handleSaveCurrentView = () => {
@@ -819,6 +834,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({
                             ? 'GIF'
                             : 'secuencia PNG'}
                       </span>
+                      <CreditBadge featureId="export_assembly_anim" tone="onSolid" />
                     </button>
                     {animExport.format === 'mp4' && (
                       <p className="text-[10.5px] text-[#64748B] leading-snug">
@@ -1267,6 +1283,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({
                     <Download className="w-3.5 h-3.5" />
                   )}
                   <span>Descargar imagen</span>
+                  <CreditBadge featureId="export_studio_render" tone="onSolid" />
                 </button>
 
                 <button
@@ -1277,6 +1294,7 @@ export const PresentationPanel: React.FC<PresentationPanelProps> = ({
                 >
                   <Layers className="w-3.5 h-3.5" />
                   <span>Exportar serie multiángulo (ZIP)</span>
+                  <CreditBadge featureId="export_studio_render" />
                 </button>
               </div>
             </>

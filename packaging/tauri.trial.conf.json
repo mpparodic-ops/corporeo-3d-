@@ -1,0 +1,24 @@
+{
+  "productName": "CORP3D MP Trial",
+  "version": "2.6.0",
+  "identifier": "com.metapixel.corp3dmp.trial",
+  "build": {
+    "beforeBuildCommand": "npm run build:trial",
+    "frontendDist": "../dist-trial"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "CORP3D MP Trial — Versión de prueba",
+        "width": 1440,
+        "height": 900,
+        "resizable": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["../public/assets/aistudio/icon_45a4eb5c.png"]
+  }
+}

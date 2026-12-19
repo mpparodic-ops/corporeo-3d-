@@ -48,6 +48,8 @@ import {
   serializeCommercialProject,
 } from '../storage/commercialProjectStorage';
 import { downloadBlob } from '../storage/projectStorage';
+import { useLicense } from '../license/LicenseContext';
+import { CreditBadge } from './license/CreditBadge';
 import {
   createNewCommercialProject,
   DEFAULT_QUAD,
@@ -135,6 +137,7 @@ export const CommercialScenePanel: React.FC<CommercialScenePanelProps> = ({
   params,
   sourceFileName,
 }) => {
+  const { executeLicensed } = useLicense();
   const viewportRef = useRef<CommercialViewportHandle | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const projectJsonInputRef = useRef<HTMLInputElement>(null);
@@ -430,137 +433,157 @@ export const CommercialScenePanel: React.FC<CommercialScenePanelProps> = ({
 
   const handleExportStill = async () => {
     if (!viewportRef.current) return;
-    const [w, h] = stillRes.split('x').map(Number);
-    setIsExporting(true);
-    setExportStatus(`Generando imagen ${w}×${h}...`);
-    setNotice(null);
-    try {
-      const res = await viewportRef.current.exportStill({
-        width: w,
-        height: h,
-        format: stillFormat,
-        quality: 0.92,
-        includeCaption: stillCaption,
-      });
-      downloadBlob(res.bytes, res.fileName, res.mimeType);
-      setNotice({ kind: 'ok', text: `${res.fileName} descargado.` });
-    } catch (err) {
-      setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    await executeLicensed('export_commercial_pack', async () => {
+      const [w, h] = stillRes.split('x').map(Number);
+      setIsExporting(true);
+      setExportStatus(`Generando imagen ${w}×${h}...`);
+      setNotice(null);
+      try {
+        const res = await viewportRef.current!.exportStill({
+          width: w,
+          height: h,
+          format: stillFormat,
+          quality: 0.92,
+          includeCaption: stillCaption,
+        });
+        downloadBlob(res.bytes, res.fileName, res.mimeType);
+        setNotice({ kind: 'ok', text: `${res.fileName} descargado.` });
+        return true;
+      } catch (err) {
+        setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
+      }
+    });
   };
 
   const handleExportBeforeAfter = async () => {
     if (!viewportRef.current) return;
-    const [w, h] = stillRes.split('x').map(Number);
-    setIsExporting(true);
-    setExportStatus('Generando imagen Antes / Después...');
-    try {
-      const res = await viewportRef.current.exportBeforeAfter({
-        width: w,
-        height: h,
-        format: stillFormat,
-        quality: 0.92,
-      });
-      downloadBlob(res.bytes, res.fileName, res.mimeType);
-      setNotice({ kind: 'ok', text: `${res.fileName} descargado.` });
-    } catch (err) {
-      setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    await executeLicensed('export_commercial_pack', async () => {
+      const [w, h] = stillRes.split('x').map(Number);
+      setIsExporting(true);
+      setExportStatus('Generando imagen Antes / Después...');
+      try {
+        const res = await viewportRef.current!.exportBeforeAfter({
+          width: w,
+          height: h,
+          format: stillFormat,
+          quality: 0.92,
+        });
+        downloadBlob(res.bytes, res.fileName, res.mimeType);
+        setNotice({ kind: 'ok', text: `${res.fileName} descargado.` });
+        return true;
+      } catch (err) {
+        setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
+      }
+    });
   };
 
   const handleExportMultiAngle = async () => {
     if (!viewportRef.current) return;
-    setIsExporting(true);
-    setExportStatus('Generando serie de 4 vistas (ZIP)...');
-    try {
-      const res = await viewportRef.current.exportMultiAngleZip({
-        width: 1920,
-        height: 1080,
-        format: stillFormat,
-        quality: 0.92,
-      });
-      downloadBlob(res.bytes, res.fileName, res.mimeType);
-      setNotice({ kind: 'ok', text: `${res.fileName} descargado.` });
-    } catch (err) {
-      setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    await executeLicensed('export_commercial_pack', async () => {
+      setIsExporting(true);
+      setExportStatus('Generando serie de 4 vistas (ZIP)...');
+      try {
+        const res = await viewportRef.current!.exportMultiAngleZip({
+          width: 1920,
+          height: 1080,
+          format: stillFormat,
+          quality: 0.92,
+        });
+        downloadBlob(res.bytes, res.fileName, res.mimeType);
+        setNotice({ kind: 'ok', text: `${res.fileName} descargado.` });
+        return true;
+      } catch (err) {
+        setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
+      }
+    });
   };
 
   const handleExportVideo = async () => {
     if (!viewportRef.current) return;
-    setIsPlaying(false);
-    setIsExporting(true);
-    setExportProgress(0);
-    setExportStatus('Preparando video comercial...');
-    setNotice(null);
-    try {
-      const res = await viewportRef.current.exportAnimation((frac, st) => {
-        setExportProgress(frac);
-        setExportStatus(st);
-      });
-      downloadBlob(res.bytes, res.fileName, res.mimeType);
-      setNotice({
-        kind: res.usedFallback ? 'warn' : 'ok',
-        text: res.note ? `${res.fileName} descargado. ${res.note}` : `${res.fileName} descargado.`,
-      });
-    } catch (err) {
-      setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    await executeLicensed('export_commercial_pack', async () => {
+      setIsPlaying(false);
+      setIsExporting(true);
+      setExportProgress(0);
+      setExportStatus('Preparando video comercial...');
+      setNotice(null);
+      try {
+        const res = await viewportRef.current!.exportAnimation((frac, st) => {
+          setExportProgress(frac);
+          setExportStatus(st);
+        });
+        downloadBlob(res.bytes, res.fileName, res.mimeType);
+        setNotice({
+          kind: res.usedFallback ? 'warn' : 'ok',
+          text: res.note ? `${res.fileName} descargado. ${res.note}` : `${res.fileName} descargado.`,
+        });
+        return true;
+      } catch (err) {
+        setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
+      }
+    });
   };
 
   const handleExportPdf = async () => {
     if (!viewportRef.current) return;
-    setIsExporting(true);
-    setExportStatus('Armando ficha comercial PDF...');
-    try {
-      const renderDataUrl = viewportRef.current.captureRenderDataUrl(1600, 900);
-      if (!renderDataUrl) throw new Error('No se pudo capturar la imagen 3D.');
-      let origUrl: string | null = null;
-      if (project.photo) {
-        try {
-          const img = await loadImageElement(project.photo.dataUrl);
-          const c = document.createElement('canvas');
-          c.width = 1280;
-          c.height = 720;
-          const ctx = c.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0, 1280, 720);
-            origUrl = c.toDataURL('image/jpeg', 0.86);
+    await executeLicensed('export_commercial_pack', async () => {
+      setIsExporting(true);
+      setExportStatus('Armando ficha comercial PDF...');
+      try {
+        const renderDataUrl = viewportRef.current!.captureRenderDataUrl(1600, 900);
+        if (!renderDataUrl) throw new Error('No se pudo capturar la imagen 3D.');
+        let origUrl: string | null = null;
+        if (project.photo) {
+          try {
+            const img = await loadImageElement(project.photo.dataUrl);
+            const c = document.createElement('canvas');
+            c.width = 1280;
+            c.height = 720;
+            const ctx = c.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, 1280, 720);
+              origUrl = c.toDataURL('image/jpeg', 0.86);
+            }
+          } catch {
+            origUrl = null;
           }
-        } catch {
-          origUrl = null;
         }
+        const pdfBytes = await exportCommercialProposalPdf({
+          project,
+          renderDataUrl,
+          originalDataUrl: origUrl,
+          letterNames: compositionLayout.instances.map((i) => i.letter.letterName),
+          totalLeds,
+          depthMm: params.totalDepthMm,
+          printMaterial: params.printMaterial,
+        });
+        const prefix = sanitizeFilePrefix(project.name || 'PROPUESTA');
+        downloadBlob(pdfBytes, `${prefix}_FICHA_COMERCIAL.pdf`, 'application/pdf');
+        setNotice({ kind: 'ok', text: `${prefix}_FICHA_COMERCIAL.pdf generado.` });
+        return true;
+      } catch (err) {
+        setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
+        return false;
+      } finally {
+        setIsExporting(false);
+        setExportStatus(null);
       }
-      const pdfBytes = await exportCommercialProposalPdf({
-        project,
-        renderDataUrl,
-        originalDataUrl: origUrl,
-        letterNames: compositionLayout.instances.map((i) => i.letter.letterName),
-        totalLeds,
-        depthMm: params.totalDepthMm,
-        printMaterial: params.printMaterial,
-      });
-      const prefix = sanitizeFilePrefix(project.name || 'PROPUESTA');
-      downloadBlob(pdfBytes, `${prefix}_FICHA_COMERCIAL.pdf`, 'application/pdf');
-      setNotice({ kind: 'ok', text: `${prefix}_FICHA_COMERCIAL.pdf generado.` });
-    } catch (err) {
-      setNotice({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setIsExporting(false);
-      setExportStatus(null);
-    }
+    });
   };
 
   const applyFormatPreset = (format: SignageFormatId) => {
@@ -2005,7 +2028,8 @@ export const CommercialScenePanel: React.FC<CommercialScenePanelProps> = ({
                     className="w-full h-8 rounded-lg mp-gradient-btn disabled:opacity-45 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Descargar fotomontaje
+                    <span>Descargar fotomontaje</span>
+                    <CreditBadge featureId="export_commercial_pack" tone="onSolid" />
                   </button>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
@@ -2032,7 +2056,8 @@ export const CommercialScenePanel: React.FC<CommercialScenePanelProps> = ({
                     className="w-full h-8 rounded-lg bg-[#182240] hover:bg-[#1E2A4D] border border-[#38BDF8]/40 text-[#E2E8F0] text-[10.5px] font-medium flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
                   >
                     <FileText className="w-3.5 h-3.5 text-[#7DD3FC]" />
-                    Generar ficha comercial (PDF)
+                    <span>Generar ficha comercial (PDF)</span>
+                    <CreditBadge featureId="export_commercial_pack" tone="onSolid" />
                   </button>
                 </div>
 
@@ -2173,6 +2198,7 @@ export const CommercialScenePanel: React.FC<CommercialScenePanelProps> = ({
                       <Camera className="w-3.5 h-3.5" />
                     )}
                     <span>Exportar video</span>
+                    <CreditBadge featureId="export_commercial_pack" tone="onSolid" />
                   </button>
                 </div>
               </div>

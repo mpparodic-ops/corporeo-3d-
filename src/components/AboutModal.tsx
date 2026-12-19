@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { clearAllLocalAppData, type UiPreferences } from '../types/preferences';
+import { useLicense } from '../license/LicenseContext';
 import { MetaPixelLogo } from './ui/MetaPixelLogo';
 
 interface AboutModalProps {
@@ -27,6 +28,8 @@ export const AboutModal: React.FC<AboutModalProps> = ({
   onClose,
   onLocalDataCleared,
 }) => {
+  const { editionInfo, isTrial, availableCreditsCount, totalProFeatures, openLicenseModal } =
+    useLicense();
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearedBanner, setClearedBanner] = useState(false);
 
@@ -82,7 +85,12 @@ export const AboutModal: React.FC<AboutModalProps> = ({
         <div className="overflow-y-auto p-5 space-y-5">
           {/* Brand & Author Card */}
           <div className="rounded-[12px] border border-[rgba(15,23,42,0.09)] bg-[#F8FAFC] p-5 flex flex-col items-center text-center gap-3">
-            <MetaPixelLogo variant="badge" size="lg" tone="light" appLabel="CORPOREO 3D · v2.6" />
+            <MetaPixelLogo
+              variant="badge"
+              size="lg"
+              tone="light"
+              appLabel={`${editionInfo.productName} · v${editionInfo.version}`}
+            />
             <div className="w-full pt-3 border-t border-[rgba(15,23,42,0.08)] space-y-1">
               <p className="text-[13px] font-semibold text-[#0F172A]">
                 Creado por Mariano Parodi (MP) — META PIXEL
@@ -95,6 +103,18 @@ export const AboutModal: React.FC<AboutModalProps> = ({
                 Contacto: mpparodic@gmail.com · Licencia de uso propietario del estudio
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                openLicenseModal('status');
+              }}
+              className="mt-1 h-8 px-3.5 rounded-[8px] st-btn-secondary text-[11.5px] font-medium cursor-pointer"
+            >
+              {isTrial
+                ? `Estado de licencia: Trial (${availableCreditsCount}/${totalProFeatures} créditos)`
+                : 'Estado de licencia: Versión completa'}
+            </button>
           </div>
 
           {/* Accessibility Controls (WCAG 2.2 AA) */}

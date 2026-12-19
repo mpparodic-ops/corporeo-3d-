@@ -31,6 +31,8 @@ import type {
   CorporeoParams,
   SavedManufacturingProfile,
 } from '../types/corporeo';
+import { useLicense } from '../license/LicenseContext';
+import { CreditBadge } from './license/CreditBadge';
 
 interface CalibrationModalProps {
   open: boolean;
@@ -52,6 +54,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
 }) => {
   const [baseClearance, setBaseClearance] = useState(params.snapClearanceMm);
   const [coupon, setCoupon] = useState<CalibrationCouponResult | null>(null);
+  const { executeLicensed } = useLicense();
   const [isBuilding, setIsBuilding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedSlotIdx, setSelectedSlotIdx] = useState<number>(1);
@@ -137,11 +140,13 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
 
   const handleDownloadStl = () => {
     if (!coupon) return;
-    const stl = exportBinaryStl(coupon.exportMesh, 'PROBETAS_CALIBRACION');
-    const slug = `${printerSpec.shortName}_${params.printMaterial}`
-      .replace(/\s+/g, '_')
-      .toUpperCase();
-    downloadBlob(stl, `PROBETAS_${slug}.stl`);
+    void executeLicensed('export_stl', () => {
+      const stl = exportBinaryStl(coupon.exportMesh, 'PROBETAS_CALIBRACION');
+      const slug = `${printerSpec.shortName}_${params.printMaterial}`
+        .replace(/\s+/g, '_')
+        .toUpperCase();
+      downloadBlob(stl, `PROBETAS_${slug}.stl`);
+    });
   };
 
   const handleDownloadManual = () => {
@@ -300,6 +305,7 @@ export const CalibrationModal: React.FC<CalibrationModalProps> = ({
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>{isBuilding ? 'Generando...' : 'PROBETAS.stl'}</span>
+                  <CreditBadge featureId="export_stl" tone="onSolid" />
                 </button>
                 <button
                   type="button"

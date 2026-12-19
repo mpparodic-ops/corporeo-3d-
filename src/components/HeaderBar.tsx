@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { SAMPLE_DXFS } from '../samples/sampleDxfs';
+import { useLicense } from '../license/LicenseContext';
 import type { UiTheme } from '../types/preferences';
 import type { WorkspaceMode } from '../types/studio';
 import { MetaPixelLogo } from './ui/MetaPixelLogo';
@@ -57,6 +58,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   theme,
   onToggleTheme,
 }) => {
+  const { isTrial, availableCreditsCount, totalProFeatures, openLicenseModal } = useLicense();
   const projectInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,15 +83,27 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
   return (
     <header className="h-13 bg-white border-b border-[rgba(15,23,42,0.09)] px-4 lg:px-6 flex items-center justify-between gap-4 lg:gap-8 shrink-0 select-none relative z-30">
-      {/* Zone 1: Single clean brand wordmark */}
-      <button
-        type="button"
-        onClick={() => onWorkspaceModeChange('bento')}
-        title="Volver al inicio del estudio"
-        className="flex items-center gap-2 shrink-0 cursor-pointer rounded-[7px] py-1 px-1 -ml-1 hover:bg-[#F4F5F7] transition-colors whitespace-nowrap"
-      >
-        <MetaPixelLogo variant="inline" size="sm" tone="light" appLabel="CORPOREO 3D" />
-      </button>
+      {/* Zone 1: Single clean brand wordmark + optional discrete TRIAL badge */}
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => onWorkspaceModeChange('bento')}
+          title="Volver al inicio del estudio"
+          className="flex items-center gap-2 shrink-0 cursor-pointer rounded-[7px] py-1 px-1 -ml-1 hover:bg-[#F4F5F7] transition-colors whitespace-nowrap"
+        >
+          <MetaPixelLogo variant="inline" size="sm" tone="light" appLabel="CORP3D MP" />
+        </button>
+        {isTrial && (
+          <button
+            type="button"
+            onClick={() => openLicenseModal('status')}
+            title={`Versión de prueba · ${availableCreditsCount}/${totalProFeatures} créditos diarios disponibles`}
+            className="h-5 px-1.5 rounded-[5px] bg-[#FFFBEB] border border-[#B45309]/30 text-[#B45309] text-[10px] font-mono font-semibold tracking-wider cursor-pointer hover:border-[#B45309] transition-colors whitespace-nowrap shrink-0"
+          >
+            TRIAL
+          </button>
+        )}
+      </div>
 
       {/* Zone 2: Five clean single-line workspace underline tabs */}
       <nav

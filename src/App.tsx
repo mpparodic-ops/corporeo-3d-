@@ -24,6 +24,8 @@ import { ManufacturingWorkspace } from './components/ManufacturingWorkspace';
 import { PresentationPanel } from './components/PresentationPanel';
 import { RightPanel } from './components/RightPanel';
 import { Viewport3D } from './components/Viewport3D';
+import { CreditBlockedModal, LicenseModal } from './components/license/LicenseModal';
+import { useLicense } from './license/LicenseContext';
 import type { WorkflowSuggestion } from './cad/workflowAdvisor';
 import { SAMPLE_DXFS } from './samples/sampleDxfs';
 import {
@@ -71,6 +73,7 @@ const COMPONENT_TO_TAB: Partial<Record<ComponentId, RightTabId>> = {
 };
 
 export const App: React.FC = () => {
+  const { executeLicensed } = useLicense();
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('bento');
   const [mobileCadPane, setMobileCadPane] = useState<'left' | 'viewport' | 'right'>('viewport');
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -550,64 +553,81 @@ export const App: React.FC = () => {
       ? (generated.bodyExportMesh ?? generated.bodyMesh)
       : generated.bodyMesh;
     if (!mesh) return;
-    const stl = exportBinaryStl(mesh, activeExportNames.bodyObjName);
-    downloadBlob(stl, activeExportNames.bodyStl);
+    void executeLicensed('export_stl', () => {
+      const stl = exportBinaryStl(mesh, activeExportNames.bodyObjName);
+      downloadBlob(stl, activeExportNames.bodyStl);
+    });
   };
 
   const handleExportBaseStl = () => {
     if (!generated?.canExportStl) return;
     const mesh = generated.baseExportMesh ?? generated.baseMesh;
     if (!mesh) return;
-    const stl = exportBinaryStl(mesh, activeExportNames.baseObjName);
-    downloadBlob(stl, activeExportNames.baseStl);
+    void executeLicensed('export_stl', () => {
+      const stl = exportBinaryStl(mesh, activeExportNames.baseObjName);
+      downloadBlob(stl, activeExportNames.baseStl);
+    });
   };
 
   const handleExportRetainerStl = () => {
     if (!generated?.canExportStl || !generated.retainerPartName) return;
     const mesh = generated.retainerExportMesh ?? generated.retainerMesh;
     if (!mesh) return;
-    const stl = exportBinaryStl(mesh, activeExportNames.retainerObjName);
-    downloadBlob(stl, activeExportNames.retainerStl);
+    void executeLicensed('export_stl', () => {
+      const stl = exportBinaryStl(mesh, activeExportNames.retainerObjName);
+      downloadBlob(stl, activeExportNames.retainerStl);
+    });
   };
 
   const handleExportAcrylicDxf = () => {
     if (!generated || generated.acrylicPolygons.length === 0) return;
-    const dxf = exportPolygonsToDxf(generated.acrylicPolygons);
-    downloadBlob(dxf, activeExportNames.acrylicDxf, 'application/dxf');
+    void executeLicensed('export_dxf', () => {
+      const dxf = exportPolygonsToDxf(generated.acrylicPolygons);
+      downloadBlob(dxf, activeExportNames.acrylicDxf, 'application/dxf');
+    });
   };
 
   const handleExport3mf = async () => {
     if (!generated?.canExportStl || !generated.bodyMesh || !generated.baseMesh) return;
-    const { bytes, fileName } = await exportArranged3mfForSlicer(generated, params);
-    downloadBlob(bytes, fileName, 'model/3mf');
+    await executeLicensed('export_3mf_pack', async () => {
+      const { bytes, fileName } = await exportArranged3mfForSlicer(generated, params);
+      downloadBlob(bytes, fileName, 'model/3mf');
+    });
   };
 
   const handleOpenInSlicer = async (
     slicer: 'Bambu Studio' | 'OrcaSlicer'
   ): Promise<string | null> => {
     if (!generated?.canExportStl || !generated.bodyMesh || !generated.baseMesh) return null;
-    try {
-      const { bytes, fileName } = await exportArranged3mfForSlicer(generated, params);
-      downloadBlob(bytes, fileName, 'model/3mf');
-      return fileName;
-    } catch (err) {
-      setErrorBanner(
-        `No se pudo generar el 3MF para ${slicer}: ${err instanceof Error ? err.message : String(err)}`
-      );
-      return null;
-    }
+    const res = await executeLicensed<string | false>('export_3mf_pack', async () => {
+      try {
+        const { bytes, fileName } = await exportArranged3mfForSlicer(generated, params);
+        downloadBlob(bytes, fileName, 'model/3mf');
+        return fileName;
+      } catch (err) {
+        setErrorBanner(
+          `No se pudo generar el 3MF para ${slicer}: ${err instanceof Error ? err.message : String(err)}`
+        );
+        return false;
+      }
+    });
+    return res.executed && res.consumed && typeof res.value === 'string' ? res.value : null;
   };
 
   const handleExportFullProjectZip = async () => {
     if (!generated?.canExportStl) return;
-    try {
-      const { bytes, zipFileName } = await exportFullProjectPackageZip(generated, { params });
-      downloadBlob(bytes, zipFileName, 'application/zip');
-    } catch (err) {
-      setErrorBanner(
-        `Error al exportar proyecto completo: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
+    await executeLicensed('export_3mf_pack', async () => {
+      try {
+        const { bytes, zipFileName } = await exportFullProjectPackageZip(generated, { params });
+        downloadBlob(bytes, zipFileName, 'application/zip');
+        return true;
+      } catch (err) {
+        setErrorBanner(
+          `Error al exportar proyecto completo: ${err instanceof Error ? err.message : String(err)}`
+        );
+        return false;
+      }
+    });
   };
 
   const handleExportHardwareTxt = () => {
@@ -628,83 +648,94 @@ export const App: React.FC = () => {
 
   const handleExportLetterZip = async () => {
     if (!generated?.canExportStl) return;
-    const zipBytes = await exportLetterPackageZip(generated, {
-      screwStandard: params.screwStandard,
-      screwDiameterMm: params.screwDiameterMm,
-      insertDiameterMm: params.insertDiameterMm,
-      insertDepthMm: params.insertDepthMm,
-      useHeatSetInserts: params.useHeatSetInserts,
-      ledVoltageV: params.ledVoltageV,
-      ledPowerW: params.ledPowerW,
-      params,
+    await executeLicensed('export_3mf_pack', async () => {
+      const zipBytes = await exportLetterPackageZip(generated, {
+        screwStandard: params.screwStandard,
+        screwDiameterMm: params.screwDiameterMm,
+        insertDiameterMm: params.insertDiameterMm,
+        insertDepthMm: params.insertDepthMm,
+        useHeatSetInserts: params.useHeatSetInserts,
+        ledVoltageV: params.ledVoltageV,
+        ledPowerW: params.ledPowerW,
+        params,
+      });
+      downloadBlob(zipBytes, activeExportNames.zip, 'application/zip');
     });
-    downloadBlob(zipBytes, activeExportNames.zip, 'application/zip');
   };
 
   const handleExportAllLettersZip = async () => {
     if (!dxfResult || dxfResult.letters.length === 0) return;
-    setIsExportingAll(true);
-    try {
-      const masterZip = new JSZip();
-      const failedLetters: string[] = [];
+    await executeLicensed('export_3mf_pack', async () => {
+      setIsExportingAll(true);
+      try {
+        const masterZip = new JSZip();
+        const failedLetters: string[] = [];
+        let exportedCount = 0;
 
-      for (const letter of dxfResult.letters) {
-        const res = await generateLetterAssembly(letter, params, dxfResult.openChains.length > 0);
-        const prefix = sanitizeFilePrefix(res.letterName || res.letterId);
-        const names = getExportFileNames(prefix, res.assemblySystem, res.retainerPartName);
-        if (!res.canExportStl || !res.bodyMesh || !res.baseMesh) {
-          failedLetters.push(res.letterName);
-          continue;
-        }
-        const folder = masterZip.folder(prefix)!;
-        const bodyMesh = params.orientBaseFlatForExport
-          ? (res.bodyExportMesh ?? res.bodyMesh)
-          : res.bodyMesh;
-        const baseMesh = res.baseExportMesh ?? res.baseMesh;
+        for (const letter of dxfResult.letters) {
+          const res = await generateLetterAssembly(letter, params, dxfResult.openChains.length > 0);
+          const prefix = sanitizeFilePrefix(res.letterName || res.letterId);
+          const names = getExportFileNames(prefix, res.assemblySystem, res.retainerPartName);
+          if (!res.canExportStl || !res.bodyMesh || !res.baseMesh) {
+            failedLetters.push(res.letterName);
+            continue;
+          }
+          const folder = masterZip.folder(prefix)!;
+          const bodyMesh = params.orientBaseFlatForExport
+            ? (res.bodyExportMesh ?? res.bodyMesh)
+            : res.bodyMesh;
+          const baseMesh = res.baseExportMesh ?? res.baseMesh;
 
-        folder.file(names.bodyStl, exportBinaryStl(bodyMesh, names.bodyObjName));
-        folder.file(names.baseStl, exportBinaryStl(baseMesh, names.baseObjName));
-        const retMesh = res.retainerExportMesh ?? res.retainerMesh;
-        if (retMesh && retMesh.isManifold && retMesh.triangleCount > 0 && res.retainerPartName) {
-          folder.file(names.retainerStl, exportBinaryStl(retMesh, names.retainerObjName));
+          folder.file(names.bodyStl, exportBinaryStl(bodyMesh, names.bodyObjName));
+          folder.file(names.baseStl, exportBinaryStl(baseMesh, names.baseObjName));
+          const retMesh = res.retainerExportMesh ?? res.retainerMesh;
+          if (retMesh && retMesh.isManifold && retMesh.triangleCount > 0 && res.retainerPartName) {
+            folder.file(names.retainerStl, exportBinaryStl(retMesh, names.retainerObjName));
+          }
+          if (res.acrylicPolygons.length > 0) {
+            folder.file(names.acrylicDxf, exportPolygonsToDxf(res.acrylicPolygons));
+          }
+          folder.file(
+            names.docTxt,
+            buildHardwareReportText(
+              res,
+              params.screwStandard,
+              params.screwDiameterMm,
+              params.insertDiameterMm,
+              params.insertDepthMm,
+              params.useHeatSetInserts,
+              params.ledVoltageV,
+              params.ledPowerW,
+              params
+            )
+          );
+          exportedCount++;
         }
-        if (res.acrylicPolygons.length > 0) {
-          folder.file(names.acrylicDxf, exportPolygonsToDxf(res.acrylicPolygons));
+
+        if (failedLetters.length > 0) {
+          setErrorBanner(
+            `Algunas letras no pudieron exportarse por errores críticos de validación: ${failedLetters.join(', ')}`
+          );
         }
-        folder.file(
-          names.docTxt,
-          buildHardwareReportText(
-            res,
-            params.screwStandard,
-            params.screwDiameterMm,
-            params.insertDiameterMm,
-            params.insertDepthMm,
-            params.useHeatSetInserts,
-            params.ledVoltageV,
-            params.ledPowerW,
-            params
-          )
-        );
+
+        if (exportedCount === 0) {
+          return false;
+        }
+
+        const zipBytes = await masterZip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+        const baseName = sanitizeFilePrefix(sourceFileName?.replace(/\.dxf$/i, '') ?? 'CORPOREO');
+        const suffix =
+          params.assemblySystem === 'snap-fit'
+            ? '_SNAPFIT'
+            : params.assemblySystem === 'hybrid'
+              ? '_HIBRIDO'
+              : '';
+        downloadBlob(zipBytes, `${baseName}_TODAS_LAS_LETRAS${suffix}.zip`, 'application/zip');
+        return true;
+      } finally {
+        setIsExportingAll(false);
       }
-
-      if (failedLetters.length > 0) {
-        setErrorBanner(
-          `Algunas letras no pudieron exportarse por errores críticos de validación: ${failedLetters.join(', ')}`
-        );
-      }
-
-      const zipBytes = await masterZip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
-      const baseName = sanitizeFilePrefix(sourceFileName?.replace(/\.dxf$/i, '') ?? 'CORPOREO');
-      const suffix =
-        params.assemblySystem === 'snap-fit'
-          ? '_SNAPFIT'
-          : params.assemblySystem === 'hybrid'
-            ? '_HIBRIDO'
-            : '';
-      downloadBlob(zipBytes, `${baseName}_TODAS_LAS_LETRAS${suffix}.zip`, 'application/zip');
-    } finally {
-      setIsExportingAll(false);
-    }
+    });
   };
 
   return (
@@ -973,6 +1004,9 @@ export const App: React.FC = () => {
         onApplyClearance={handleUpdateParams}
         onProfilesChange={setCombinedProfiles}
       />
+
+      <CreditBlockedModal />
+      <LicenseModal />
     </div>
   );
 };

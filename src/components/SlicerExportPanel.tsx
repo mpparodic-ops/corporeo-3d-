@@ -20,6 +20,7 @@ import {
   sanitizeFilePrefix,
 } from '../cad/threeMfExporter';
 import type { CorporeoParams, DxfParseResult, GeneratedLetterResult } from '../types/corporeo';
+import { CreditBadge } from './license/CreditBadge';
 
 interface SlicerExportPanelProps {
   params: CorporeoParams;
@@ -233,7 +234,10 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
           className="w-full h-9 px-3.5 rounded-[8px] bg-[#0F766E] hover:bg-[#0D625B] disabled:opacity-40 text-[12px] font-semibold text-white flex items-center justify-between cursor-pointer transition-colors"
         >
           <span>Abrir en Bambu Studio (.3mf)</span>
-          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+          <span className="flex items-center gap-1.5 shrink-0">
+            <CreditBadge featureId="export_3mf_pack" tone="onSolid" />
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+          </span>
         </button>
 
         <button
@@ -243,7 +247,10 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
           className="w-full h-9 px-3.5 rounded-[8px] bg-[#0B5CAD] hover:bg-[#094A8C] disabled:opacity-40 text-[12px] font-semibold text-white flex items-center justify-between cursor-pointer transition-colors"
         >
           <span>Abrir en OrcaSlicer (.3mf)</span>
-          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+          <span className="flex items-center gap-1.5 shrink-0">
+            <CreditBadge featureId="export_3mf_pack" tone="onSolid" />
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+          </span>
         </button>
       </div>
 
@@ -283,6 +290,7 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
       >
         <FolderArchive className="w-4 h-4 shrink-0" />
         <span>Proyecto completo (PDF + 3MF + STL)</span>
+        <CreditBadge featureId="export_3mf_pack" tone="onSolid" />
       </button>
 
       {/* Individual files */}
@@ -291,20 +299,26 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
           type="button"
           disabled={!generated?.canExportStl}
           onClick={onExportBodyStl}
-          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between cursor-pointer"
+          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between gap-2 cursor-pointer"
         >
           <span className="truncate">{exportNames.bodyStl}</span>
-          <Download className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
+          <span className="flex items-center gap-1.5 shrink-0">
+            <CreditBadge featureId="export_stl" />
+            <Download className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
+          </span>
         </button>
 
         <button
           type="button"
           disabled={!generated?.canExportStl}
           onClick={onExportBaseStl}
-          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between cursor-pointer"
+          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between gap-2 cursor-pointer"
         >
           <span className="truncate">{exportNames.baseStl}</span>
-          <Download className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
+          <span className="flex items-center gap-1.5 shrink-0">
+            <CreditBadge featureId="export_stl" />
+            <Download className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
+          </span>
         </button>
 
         {generated?.retainerExportMesh && generated.retainerPartName && (
@@ -312,10 +326,13 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
             type="button"
             disabled={!generated.canExportStl}
             onClick={onExportRetainerStl}
-            className="w-full h-8 px-3 rounded-[7px] bg-[#F0FDFA] hover:bg-[#CCFBF1] border border-[#0F766E]/25 disabled:opacity-40 text-[11.5px] font-medium text-[#0F766E] flex items-center justify-between cursor-pointer"
+            className="w-full h-8 px-3 rounded-[7px] bg-[#F0FDFA] hover:bg-[#CCFBF1] border border-[#0F766E]/25 disabled:opacity-40 text-[11.5px] font-medium text-[#0F766E] flex items-center justify-between gap-2 cursor-pointer"
           >
             <span className="truncate">{exportNames.retainerStl}</span>
-            <Download className="w-3.5 h-3.5 shrink-0" />
+            <span className="flex items-center gap-1.5 shrink-0">
+              <CreditBadge featureId="export_stl" />
+              <Download className="w-3.5 h-3.5 shrink-0" />
+            </span>
           </button>
         )}
 
@@ -323,20 +340,26 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
           type="button"
           disabled={!generated || generated.acrylicPolygons.length === 0}
           onClick={onExportAcrylicDxf}
-          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between cursor-pointer"
+          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between gap-2 cursor-pointer"
         >
           <span className="truncate">{exportNames.acrylicDxf}</span>
-          <Download className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+          <span className="flex items-center gap-1.5 shrink-0">
+            <CreditBadge featureId="export_dxf" />
+            <Download className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+          </span>
         </button>
 
         <button
           type="button"
           disabled={!generated?.canExportStl}
           onClick={onExport3mf}
-          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between cursor-pointer"
+          className="w-full h-8 px-3 rounded-[7px] bg-white hover:bg-[#F8FAFC] border border-[rgba(15,23,42,0.12)] disabled:opacity-40 text-[11.5px] font-medium text-[#0F172A] flex items-center justify-between gap-2 cursor-pointer"
         >
           <span className="truncate">{exportNames.threeMf}</span>
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
+          <span className="flex items-center gap-1.5 shrink-0">
+            <CreditBadge featureId="export_3mf_pack" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#0B5CAD] shrink-0" />
+          </span>
         </button>
 
         <button
@@ -366,6 +389,7 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
         >
           <Archive className="w-3.5 h-3.5" />
           <span>ZIP rápido (STL + DXF + 3MF + TXT)</span>
+          <CreditBadge featureId="export_3mf_pack" />
         </button>
 
         {dxfResult && dxfResult.letters.length > 1 && (
@@ -373,11 +397,14 @@ export const SlicerExportPanel: React.FC<SlicerExportPanelProps> = ({
             type="button"
             disabled={isExportingAll}
             onClick={onExportAllLettersZip}
-            className="w-full h-9 px-3 rounded-[8px] st-btn-secondary disabled:opacity-45 text-[11.5px] font-semibold text-[#0B5CAD] cursor-pointer"
+            className="w-full h-9 px-3 rounded-[8px] st-btn-secondary disabled:opacity-45 text-[11.5px] font-semibold text-[#0B5CAD] flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            {isExportingAll
-              ? 'Generando ZIP completo...'
-              : `Exportar todas las letras (${dxfResult.letters.length})`}
+            <span>
+              {isExportingAll
+                ? 'Generando ZIP completo...'
+                : `Exportar todas las letras (${dxfResult.letters.length})`}
+            </span>
+            <CreditBadge featureId="export_3mf_pack" />
           </button>
         )}
       </div>

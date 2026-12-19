@@ -12,12 +12,14 @@ import {
   RotateCcw,
   Save,
   Search,
+  ShieldCheck,
   Sparkles,
   Store,
   Sun,
   Wrench,
 } from 'lucide-react';
 import { SAMPLE_DXFS } from '../samples/sampleDxfs';
+import { useLicense } from '../license/LicenseContext';
 import type { AssemblySystem, RightTabId } from '../types/corporeo';
 import type { UiTheme } from '../types/preferences';
 import type { WorkspaceMode } from '../types/studio';
@@ -62,6 +64,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   theme = 'light',
   onToggleTheme,
 }) => {
+  const { isTrial, availableCreditsCount, totalProFeatures, openLicenseModal } = useLicense();
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -233,6 +236,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ]
         : []),
       {
+        id: 'act-license',
+        group: 'Acciones',
+        label: isTrial ? 'Ver estado de licencia y créditos diarios' : 'Ver estado de licencia',
+        hint: isTrial
+          ? `Versión de prueba · ${availableCreditsCount}/${totalProFeatures} disponibles`
+          : 'Versión completa sin límites',
+        icon: <ShieldCheck className="w-4 h-4" />,
+        run: () => openLicenseModal('status'),
+      },
+      {
         id: 'act-about',
         group: 'Acciones',
         label: 'Acerca de, créditos y accesibilidad',
@@ -271,8 +284,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     onSaveProject,
     onSelectAssemblySystem,
     onSwitchWorkspace,
+    availableCreditsCount,
+    isTrial,
     onToggleTheme,
+    openLicenseModal,
     theme,
+    totalProFeatures,
   ]);
 
   const filtered = useMemo(() => {

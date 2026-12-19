@@ -1,0 +1,34 @@
+{
+  "appId": "com.metapixel.corp3dmp.trial",
+  "productName": "CORP3D MP Trial",
+  "copyright": "Copyright © 2026 Mariano Parodi (MP) — META PIXEL",
+  "extraMetadata": {
+    "name": "corp3d-mp-trial"
+  },
+  "directories": {
+    "output": "release/trial"
+  },
+  "files": [
+    "dist-trial/**/*",
+    "package.json"
+  ],
+  "artifactName": "CORP3D-MP-Trial-${version}-${os}-${arch}.${ext}",
+  "win": {
+    "target": ["nsis"],
+    "icon": "public/assets/aistudio/icon_45a4eb5c.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "shortcutName": "CORP3D MP Trial",
+    "uninstallDisplayName": "CORP3D MP Trial"
+  },
+  "mac": {
+    "category": "public.app-category.graphics-design",
+    "icon": "public/assets/aistudio/icon_45a4eb5c.png"
+  },
+  "linux": {
+    "category": "Graphics",
+    "icon": "public/assets/aistudio/icon_45a4eb5c.png"
+  }
+}
